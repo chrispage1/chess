@@ -202,6 +202,12 @@ class ChessApp {
       },
       onUpdateCoach: (partial) => {
         this.settings.coach = { ...this.settings.coach, ...partial };
+        if (!this.settings.coach.enabled || !this.settings.coach.showThreats) {
+          this._clearThreatToast();
+        }
+        if (!this.settings.coach.enabled || !this.settings.coach.blunderCheck) {
+          this._clearBlunder();
+        }
         this._persist();
         this._syncSettingsUI();
         this._updateHUD();
@@ -462,8 +468,11 @@ class ChessApp {
   }
 
   _exitTrainingMode() {
+    this.isThinking = false;
+    this._cancelPendingWorkerRequests();
     this.training.exit();
     this._clearHint();
+    this._clearThreatToast();
     this._cancelPromotion();
     this.renderer.cancelAnimation();
     this.input.clearSelection();
@@ -568,7 +577,8 @@ class ChessApp {
         const applied = this.training.applyEndgameRobotMove(move);
         if (applied && movingPiece) {
           this.renderer.animateMove(this.training.engine.board[move.to] || movingPiece, move.from, move.to, 175);
-          if (applied.record.captured) this.sound.playCapture();
+          if (applied.status && applied.status.over) this.sound.playGentleNudge();
+          else if (applied.record.captured) this.sound.playCapture();
           else this.sound.playMove();
         }
       }
@@ -673,7 +683,9 @@ class ChessApp {
     if (autoDismissMs > 0) {
       this._threatTimer = setTimeout(() => {
         this._threatTimer = null;
+        this.activeThreatArrow = null;
         this.el.threatToast.classList.add('hidden');
+        this._requestRender();
       }, autoDismissMs);
     }
   }
@@ -834,6 +846,7 @@ class ChessApp {
     ) {
       const threat = describeHighestThreat(this.engine, this.engine.turn);
       if (threat) {
+        this.activeThreatArrow = { from: threat.attackerSq, to: threat.sq };
         this._showThreatToast(threat.message, this.engine.turn, 4200);
       }
     }
@@ -893,7 +906,6 @@ class ChessApp {
     // 2-stage friendly hint inside Training Mode (or AI hint in Endgames)
     if (this.training.active) {
       if (this.training.kind === 'endgame') {
-        this.training.usedHint = true;
         const token = ++this._hintReqToken;
         this._positionToast(this.el.hintBanner, 'w');
         this.el.btnHint.disabled = true;
@@ -906,6 +918,7 @@ class ChessApp {
             return;
           }
           if (hint && hint.move) {
+            this.training.usedHint = true;
             this.hint = hint;
             this.el.hintText.textContent = hint.reason;
             this.el.hintBanner.classList.remove('hidden');
@@ -1331,7 +1344,10 @@ class ChessApp {
       this._requestRender();
     });
     if (this.el.threatClose) {
-      this.el.threatClose.addEventListener('click', () => this._clearThreatToast());
+      this.el.threatClose.addEventListener('click', () => {
+        this._clearThreatToast();
+        this._requestRender();
+      });
     }
 
     this.el.btnUndo.addEventListener('click', () => this._handleUndo());
@@ -1470,18 +1486,20 @@ class ChessApp {
       if (e.key !== 'touch_chess_session_v1') return;
       const synced = loadSession();
       if (!synced) return;
-      this.isThinking = false;
-      this._cancelPendingWorkerRequests();
-      this._clearHint();
-      this._clearBlunder();
-      this._clearThreatToast();
-      this._cancelPromotion();
-      this.renderer.cancelAnimation();
-      this.input.clearSelection();
       this.settings = synced.settings;
       this.sound.muted = this.settings.muted;
       if (!this.engine.loadFromMoves(synced.moves)) {
         this.engine.reset();
+      }
+      if (!this.training.active) {
+        this.isThinking = false;
+        this._cancelPendingWorkerRequests();
+        this._clearHint();
+        this._clearBlunder();
+        this._clearThreatToast();
+        this._cancelPromotion();
+        this.renderer.cancelAnimation();
+        this.input.clearSelection();
       }
       this._syncRendererOptions();
       this._syncSettingsUI();
@@ -1526,7 +1544,7 @@ class ChessApp {
         this._updateHUD();
         this._requestRender();
 
-        if (key === 'mode' || key === 'humanColor') {
+        if (!this.training.active && (key === 'mode' || key === 'humanColor')) {
           this.isThinking = false;
           this._cancelPendingWorkerRequests();
           this._maybeTriggerRobotTurn();
@@ -1545,6 +1563,7 @@ class ChessApp {
     this.el.toggleCoach.addEventListener('change', (e) => {
       this.settings.coach.enabled = e.target.checked;
       this._clearBlunder();
+      this._clearThreatToast();
       this._persist();
       this._updateHUD();
       this._requestRender();

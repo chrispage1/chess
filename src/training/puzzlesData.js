@@ -1,4 +1,4 @@
-// Curated Kid-Friendly Offline Chess Puzzles (20 Puzzles across 4 Packs)
+// Curated Kid-Friendly Offline Chess Puzzles (30 Puzzles across 6 Packs)
 // Every puzzle has a 2-stage hint: gentle text nudge + piece highlight, then full arrow.
 
 export const PUZZLE_PACKS = [
@@ -339,30 +339,30 @@ export const PUZZLES = [
     id: 'fork-3',
     pack: 'forks',
     title: 'Queen Double Attack',
-    fen: '8/5pkp/8/r7/8/8/4QPPP/6K1 w - - 0 1',
-    prompt: 'Slide your Queen to check the Black King AND attack the Black Rook on a5 at the same time!',
+    fen: '8/5pkp/8/n7/8/8/4QPPP/6K1 w - - 0 1',
+    prompt: 'Slide your Queen to check the Black King AND attack the Black Knight on a5 at the same time!',
     nudge: 'Slide your Queen straight up from e2 to e5!',
     solutions: [{ from: 'e2', to: 'e5' }],
-    celebration: 'Super Queen Fork! Checking the King while attacking the Rook wins it for free!',
+    celebration: 'Super Queen Fork! Checking the King while attacking the Knight wins it for free!',
   },
   {
     id: 'fork-4',
     pack: 'forks',
     title: 'Pawn Fork!',
-    fen: '6k1/5ppp/8/2n1b3/8/3P4/5PPP/6K1 w - - 0 1',
-    prompt: 'Even a tiny Pawn can fork two big pieces! Push your Pawn forward to attack both the Knight and Bishop.',
+    fen: '6k1/5ppp/8/2n1n3/8/3P4/5PPP/6K1 w - - 0 1',
+    prompt: 'Even a tiny Pawn can fork two big pieces! Push your Pawn forward to attack both Black Knights.',
     nudge: 'Step your d3 Pawn forward to d4!',
     solutions: [{ from: 'd3', to: 'd4' }],
-    celebration: 'Go Pawn! One little Pawn just trapped both a Knight and a Bishop!',
+    celebration: 'Go Pawn! One little Pawn just trapped two Knights at once!',
   },
   {
     id: 'fork-5',
     pack: 'forks',
     title: 'Bishop Double Attack',
-    fen: '6k1/5ppp/1r3r2/8/8/8/1B3PPP/6K1 w - - 0 1',
-    prompt: 'Zoom your Bishop onto the center square d4 to attack BOTH Black Rooks at once!',
-    nudge: 'Slide your Bishop diagonally from b2 to d4!',
-    solutions: [{ from: 'b2', to: 'd4' }],
-    celebration: 'Double trouble! Both Black Rooks are in your Bishop\'s sights!',
+    fen: '6k1/1r3ppp/8/8/8/1B6/5PrP/7K w - - 0 1',
+    prompt: 'Zoom your Bishop onto d5 to attack BOTH Black Rooks on b7 and g2 at once!',
+    nudge: 'Slide your Bishop diagonally from b3 to d5!',
+    solutions: [{ from: 'b3', to: 'd5' }],
+    celebration: 'Double trouble! Your Bishop is attacking both Black Rooks at the same time!',
   },
 ];

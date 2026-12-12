@@ -127,9 +127,9 @@ export function analyzeBlunder(engine, fromSq, toSq, promotion = null) {
 
   const myColor = movingPiece[0];
   const enemyColor = opposite(myColor);
-  const landedPiece = clone.board[toSq];
-  const landedVal = PIECE_VALUES[landedPiece[1]];
-  if (landedVal < 2) return null; // Pawns are fine to trade/push without nagging
+  // Measure the piece actually risked BEFORE promotion (a pawn is 1pt, not 9pt)
+  const riskedVal = PIECE_VALUES[movingPiece[1]];
+  if (riskedVal < 2) return null; // Pawns (including promotions) don't trigger false blunder warnings
 
   const capturedVal = rec.captured ? PIECE_VALUES[rec.captured[1]] : 0;
 
@@ -154,12 +154,12 @@ export function analyzeBlunder(engine, fromSq, toSq, promotion = null) {
 
   // Estimate net material swing for the mover
   const netLoss = canRecapture
-    ? landedVal - attackerVal - capturedVal
-    : landedVal - capturedVal;
+    ? riskedVal - attackerVal - capturedVal
+    : riskedVal - capturedVal;
 
   if (netLoss < 2) return null;
 
-  const movedName = PIECE_NAMES[landedPiece[1]];
+  const movedName = PIECE_NAMES[movingPiece[1]];
   const attackerName = PIECE_NAMES[attackerPiece[1]];
   const enemyLabel = enemyColor === 'w' ? 'White' : 'Black';
   const toAlg = squareToAlgebraic(toSq);
@@ -167,7 +167,7 @@ export function analyzeBlunder(engine, fromSq, toSq, promotion = null) {
   return {
     attackerSq: bestCapture.from,
     attackerPiece,
-    movedPiece: landedPiece,
+    movedPiece: movingPiece,
     toSq,
     message: `Watch out! If your ${movedName} moves to ${toAlg}, ${enemyLabel}'s ${attackerName} can capture it.`,
   };

@@ -112,8 +112,19 @@ export function runTrainingTests() {
             if (p.pack === 'mate1' || p.validator === 'mate1') {
               assertEq(ctrl.engine.getStatus().reason, 'checkmate', `Mate1 ${p.id} must be checkmate`);
             }
+            if (p.pack === 'forks') {
+              // Ensure the forking piece is NOT immediately capturable for free
+              const toSq = algebraicToSquare(sol.to);
+              const blackCaptures = ctrl.engine.getLegalMoves().filter((m) => m.to === toSq);
+              assertEq(blackCaptures.length, 0, `Fork puzzle ${p.id} solution ${sol.to} must not be immediately capturable`);
+            }
           }
         }
+        // Verify special-5 Stage 2 hint mentions Knight
+        ctrl.startPuzzle('special-5');
+        ctrl.requestHint();
+        const h2 = ctrl.requestHint();
+        assert(h2 && h2.reason.includes('Knight'), 'special-5 Stage 2 hint must mention Knight');
       },
     },
     {
@@ -165,6 +176,14 @@ export function runTrainingTests() {
         assert(unsafe.has(algebraicToSquare('e4')), 'e4 flagged as unsafe target');
         assert(!unsafe.has(algebraicToSquare('d2')), 'd2 is safe');
         assertEq(e.toFEN(), fenBefore, 'Engine was not mutated');
+
+        // Winning promotion (dxe8=Q capturing Rook, even if recaptured by Rook) must NOT trigger blunder check
+        const promoEng = new ChessEngine('3rr1k1/3P1ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1');
+        assertEq(
+          analyzeBlunder(promoEng, algebraicToSquare('d7'), algebraicToSquare('e8'), 'q'),
+          null,
+          'Winning pawn promotion capture must not be flagged as a blunder'
+        );
 
         // Praise for castling
         const castleEng = new ChessEngine('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1');

@@ -133,7 +133,10 @@ export function recomputeStats(progress) {
   }
   let endgamesWon = 0;
   for (const e of Object.values(progress.endgames || {})) {
-    if (e && e.completed) endgamesWon++;
+    if (e && e.completed) {
+      endgamesWon++;
+      totalStars += Math.max(1, Math.min(3, Number(e.stars) || 2));
+    }
   }
   progress.stats.totalStars = totalStars;
   progress.stats.puzzlesSolved = puzzlesSolved;

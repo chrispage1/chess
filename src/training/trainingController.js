@@ -135,8 +135,8 @@ export class TrainingController {
   }
 
   canUndo() {
-    if (!this.active) return false;
-    if (this.kind === 'drill') return this._moveHistory.length > 0 && !this.solved;
+    if (!this.active || this.solved) return false;
+    if (this.kind === 'drill') return this._moveHistory.length > 0;
     if (this.kind === 'endgame') return this.engine.history.length > 0;
     return false;
   }
@@ -383,10 +383,11 @@ export class TrainingController {
       }
       const piece = this.engine.board[fromSq];
       const name = piece ? PIECE_NAMES[piece[1]] : 'piece';
+      const promoText = sol.promotion ? ` and pick ${PIECE_NAMES[sol.promotion]}` : '';
       return {
         stage: 2,
         move: { from: fromSq, to: toSq, promotion: sol.promotion },
-        reason: `Move your ${name} from ${sol.from} to ${sol.to}!`,
+        reason: `Move your ${name} from ${sol.from} to ${sol.to}${promoText}!`,
       };
     }
 

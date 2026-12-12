@@ -41,7 +41,7 @@ export class TrainingHubUI {
     const progress = this.callbacks.getProgress();
     const coach = this.callbacks.getCoachSettings();
 
-    const maxStars = DRILLS.length * 3;
+    const maxStars = (DRILLS.length + ENDGAMES.length) * 3;
     const totalStars = progress.stats.totalStars || 0;
     const puzzlesSolved = progress.stats.puzzlesSolved || 0;
 
@@ -53,11 +53,11 @@ export class TrainingHubUI {
       </div>
 
       <div class="segmented train-tabs" role="tablist">
-        <button class="seg-btn ${this.activeTab === 'drills' ? 'active' : ''}" data-tab="drills" type="button" role="tab">Pieces</button>
-        <button class="seg-btn ${this.activeTab === 'puzzles' ? 'active' : ''}" data-tab="puzzles" type="button" role="tab">Puzzles</button>
-        <button class="seg-btn ${this.activeTab === 'endgames' ? 'active' : ''}" data-tab="endgames" type="button" role="tab">Endgames</button>
-        <button class="seg-btn ${this.activeTab === 'coach' ? 'active' : ''}" data-tab="coach" type="button" role="tab">Coach</button>
-        <button class="seg-btn ${this.activeTab === 'badges' ? 'active' : ''}" data-tab="badges" type="button" role="tab">Badges</button>
+        <button class="seg-btn ${this.activeTab === 'drills' ? 'active' : ''}" data-tab="drills" type="button" role="tab" aria-selected="${this.activeTab === 'drills'}">Pieces</button>
+        <button class="seg-btn ${this.activeTab === 'puzzles' ? 'active' : ''}" data-tab="puzzles" type="button" role="tab" aria-selected="${this.activeTab === 'puzzles'}">Puzzles</button>
+        <button class="seg-btn ${this.activeTab === 'endgames' ? 'active' : ''}" data-tab="endgames" type="button" role="tab" aria-selected="${this.activeTab === 'endgames'}">Endgames</button>
+        <button class="seg-btn ${this.activeTab === 'coach' ? 'active' : ''}" data-tab="coach" type="button" role="tab" aria-selected="${this.activeTab === 'coach'}">Coach</button>
+        <button class="seg-btn ${this.activeTab === 'badges' ? 'active' : ''}" data-tab="badges" type="button" role="tab" aria-selected="${this.activeTab === 'badges'}">Badges</button>
       </div>
 
       <div class="train-tab-body">
@@ -240,7 +240,7 @@ export class TrainingHubUI {
 
     const resetSection = this._confirmingReset
       ? `<div class="reset-progress-confirm">
-           <span>Clear all stars, solved puzzles, and badges?</span>
+           <span>Clear all stars, solved puzzles, endgames, and badges?</span>
            <div class="reset-progress-btns">
              <button id="hub-reset-cancel" class="btn btn-secondary btn-sm" type="button">Cancel</button>
              <button id="hub-reset-yes" class="btn btn-primary btn-sm" type="button">Yes, Reset</button>
