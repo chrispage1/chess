@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0E0E0E" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Chess" />
+  <meta name="description" content="Full-screen offline touch chess game for 1 or 2 players with hints and visual rules guide." />
+  <title>Chess — Touch Edition</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top HUD: Turn Indicator & Mode/Training Switch -->
+    <header class="hud-top">
+      <div class="status-pill" id="status-pill" aria-live="polite">
+        <span class="turn-swatch" id="turn-swatch"></span>
+        <span id="status-text">White&rsquo;s turn</span>
+      </div>
+      <button class="mode-badge" id="mode-badge" type="button">1P &middot; Friendly</button>
+    </header>
+
+    <!-- Main Play Area -->
+    <main class="stage" id="stage">
+      <!-- Training Mission Bar (shown only inside Drills & Puzzles) -->
+      <div id="training-bar" class="training-bar hidden" role="status" aria-live="polite">
+        <div class="training-bar-text" id="training-prompt"></div>
+        <div class="training-bar-tip hidden" id="training-tip"></div>
+      </div>
+
+      <div class="captured-strip captured-top" id="captured-top" aria-label="Top player captured pieces"></div>
+
+      <div class="board-wrap" id="board-wrap">
+        <div class="board-frame">
+          <canvas id="chess-board" aria-label="Chess board" role="img"></canvas>
+        </div>
+      </div>
+
+      <!-- Hint Toast (sits outside the board so all 64 squares stay unobstructed) -->
+      <div id="hint-banner" class="hint-banner hidden" role="status" aria-live="polite">
+        <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+        </svg>
+        <span id="hint-text"></span>
+        <button id="hint-close" class="hint-close" type="button" aria-label="Dismiss hint">&times;</button>
+      </div>
+
+      <!-- Coach Mode Praise Toast -->
+      <div id="coach-toast" class="coach-toast hidden" role="status" aria-live="polite">
+        <span class="coach-star" aria-hidden="true">&#9733;</span>
+        <span id="coach-toast-text"></span>
+      </div>
+
+      <!-- Coach Mode Friendly Blunder Check Banner -->
+      <div id="blunder-banner" class="blunder-banner hidden" role="alertdialog" aria-live="assertive">
+        <div class="blunder-text" id="blunder-text"></div>
+        <div class="blunder-actions">
+          <button id="btn-blunder-takeback" class="btn btn-primary btn-sm" type="button">Take Back</button>
+          <button id="btn-blunder-play" class="btn btn-secondary btn-sm" type="button">Play Anyway</button>
+        </div>
+      </div>
+
+      <div class="captured-strip captured-bottom" id="captured-bottom" aria-label="Bottom player captured pieces"></div>
+    </main>
+
+    <!-- Action Bar (Bottom in Portrait, Right Rail in Landscape) -->
+    <nav class="hud-actions" aria-label="Game controls">
+      <button id="btn-hint" class="action-btn" type="button" title="Show a hint">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 18h6"/>
+          <path d="M10 22h4"/>
+          <path d="M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
+        </svg>
+        <span>Hint</span>
+      </button>
+
+      <button id="btn-undo" class="action-btn" type="button" title="Undo move">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 7v6h6"/>
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/>
+        </svg>
+        <span>Undo</span>
+      </button>
+
+      <button id="btn-train" class="action-btn" type="button" title="Training drills, puzzles &amp; Coach Mode">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+        </svg>
+        <span>Train</span>
+      </button>
+
+      <button id="btn-rules" class="action-btn" type="button" title="How to play &amp; piece rules">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/>
+          <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/>
+        </svg>
+        <span>Rules</span>
+      </button>
+
+      <button id="btn-settings" class="action-btn" type="button" title="Game mode &amp; settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="4" y1="21" x2="4" y2="14"/>
+          <line x1="4" y1="10" x2="4" y2="3"/>
+          <line x1="12" y1="21" x2="12" y2="12"/>
+          <line x1="12" y1="8" x2="12" y2="3"/>
+          <line x1="20" y1="21" x2="20" y2="16"/>
+          <line x1="20" y1="12" x2="20" y2="3"/>
+          <line x1="1" y1="14" x2="7" y2="14"/>
+          <line x1="9" y1="8" x2="15" y2="8"/>
+          <line x1="17" y1="16" x2="23" y2="16"/>
+        </svg>
+        <span>Mode</span>
+      </button>
+
+      <button id="btn-reset" class="action-btn" type="button" title="Reset board">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/>
+          <path d="M3 3v5h5"/>
+        </svg>
+        <span id="btn-reset-label">Reset</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Reset Confirmation Modal -->
+  <div id="modal-reset" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="reset-title">
+    <div class="modal-card modal-compact">
+      <h2 id="reset-title">Reset the board?</h2>
+      <p class="modal-desc">This will clear the current game and put all pieces back to their starting squares.</p>
+      <div class="modal-actions">
+        <button id="btn-reset-cancel" class="btn btn-secondary" type="button">Cancel</button>
+        <button id="btn-reset-confirm" class="btn btn-primary" type="button">Reset Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pawn Promotion Picker Modal -->
+  <div id="modal-promotion" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="promo-title">
+    <div class="modal-card modal-compact">
+      <h2 id="promo-title">Promote Pawn</h2>
+      <p class="modal-desc">Choose a piece for your pawn:</p>
+      <div id="promo-choices" class="promo-grid"></div>
+      <div class="modal-actions">
+        <button id="btn-promo-cancel" class="btn btn-secondary" type="button">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode & Settings Modal -->
+  <div id="modal-settings" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="settings-title">Game Mode &amp; Settings</h2>
+        <button class="modal-close" data-close="modal-settings" type="button" aria-label="Close">&times;</button>
+      </div>
+
+      <div class="setting-group">
+        <label class="setting-label">Players</label>
+        <div class="segmented" role="group" aria-label="Game mode">
+          <button class="seg-btn" data-setting="mode" data-value="1p" type="button">1 Player (Robot)</button>
+          <button class="seg-btn" data-setting="mode" data-value="2p" type="button">2 Players</button>
+        </div>
+      </div>
+
+      <div id="group-1p" class="setting-subgroup">
+        <div class="setting-group">
+          <label class="setting-label">Robot Difficulty</label>
+          <div class="segmented" role="group" aria-label="Robot difficulty">
+            <button class="seg-btn" data-setting="difficulty" data-value="easy" type="button">Friendly</button>
+            <button class="seg-btn" data-setting="difficulty" data-value="medium" type="button">Medium</button>
+            <button class="seg-btn" data-setting="difficulty" data-value="hard" type="button">Strong</button>
+          </div>
+        </div>
+
+        <div class="setting-group">
+          <label class="setting-label">Play As</label>
+          <div class="segmented" role="group" aria-label="Player color">
+            <button class="seg-btn" data-setting="humanColor" data-value="w" type="button">White</button>
+            <button class="seg-btn" data-setting="humanColor" data-value="b" type="button">Black</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="group-2p" class="setting-subgroup hidden">
+        <div class="setting-row">
+          <div>
+            <div class="setting-label">Tabletop Mode</div>
+            <div class="setting-hint">Flip top player&rsquo;s pieces 180&deg; for playing across a table</div>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="toggle-tabletop" />
+            <span class="slider"></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Coach Mode</div>
+          <div class="setting-hint">Friendly danger radar, blunder check &amp; praise while playing</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-coach" />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <div class="setting-label">Sound Effects</div>
+          <div class="setting-hint">Gentle wooden tap &amp; chime sounds</div>
+        </div>
+        <label class="switch">
+          <input type="checkbox" id="toggle-sound" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="offline-status" id="offline-status">
+        <span class="offline-dot"></span>
+        <span id="offline-status-text">Offline support ready</span>
+      </div>
+
+      <div class="modal-actions">
+        <button class="btn btn-primary" data-close="modal-settings" type="button">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Guide Modal -->
+  <div id="modal-rules" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card modal-rules">
+      <div class="modal-header">
+        <h2 id="rules-title">Chess Rules</h2>
+        <button class="modal-close" data-close="modal-rules" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="rules-content" class="rules-scroll"></div>
+      <div class="modal-actions">
+        <button class="btn btn-primary" data-close="modal-rules" type="button">Back to Game</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Training Hub Modal -->
+  <div id="modal-training" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="training-hub-title">
+    <div class="modal-card modal-rules">
+      <div class="modal-header">
+        <h2 id="training-hub-title">Chess Training</h2>
+        <button class="modal-close" data-close="modal-training" type="button" aria-label="Close">&times;</button>
+      </div>
+      <div id="training-hub-content" class="rules-scroll"></div>
+      <div class="modal-actions">
+        <button id="btn-training-exit" class="btn btn-secondary hidden" type="button">Back to Normal Game</button>
+        <button class="btn btn-primary" data-close="modal-training" type="button">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Training Celebration Modal -->
+  <div id="modal-training-complete" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="train-done-title">
+    <div class="modal-card modal-compact">
+      <div id="train-done-stars" class="celebrate-stars"></div>
+      <h2 id="train-done-title">Awesome Job!</h2>
+      <p id="train-done-desc" class="modal-desc"></p>
+      <div id="train-done-badges" class="celebrate-badges hidden"></div>
+      <div class="modal-actions">
+        <button id="btn-train-replay" class="btn btn-secondary" type="button">Replay</button>
+        <button id="btn-train-next" class="btn btn-primary" type="button">Next</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Modal -->
+  <div id="modal-gameover" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="gameover-title">
+    <div class="modal-card modal-compact">
+      <h2 id="gameover-title">Checkmate!</h2>
+      <p id="gameover-desc" class="modal-desc"></p>
+      <div class="modal-actions">
+        <button id="btn-gameover-review" class="btn btn-secondary" type="button">View Board</button>
+        <button id="btn-gameover-new" class="btn btn-primary" type="button">Play Again</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

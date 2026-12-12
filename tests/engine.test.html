@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Chess Rules Engine Tests</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #0e0e0e; color: #f5f5f5; padding: 24px; }
+    .pass { color: #22c55e; }
+    .fail { color: #ef4444; }
+    li { margin: 8px 0; }
+  </style>
+</head>
+<body>
+  <h1>Chess Rules Engine &amp; AI Test Suite</h1>
+  <p id="summary">Running...</p>
+  <ul id="results"></ul>
+  <script type="module">
+    import { runAllTests } from './engine.test.js';
+    const results = runAllTests();
+    const list = document.getElementById('results');
+    let passed = 0;
+    for (const r of results) {
+      if (r.pass) passed++;
+      const li = document.createElement('li');
+      li.className = r.pass ? 'pass' : 'fail';
+      li.textContent = r.pass ? `PASS: ${r.name}` : `FAIL: ${r.name} — ${r.error}`;
+      list.appendChild(li);
+    }
+    document.getElementById('summary').textContent = `${passed} / ${results.length} tests passed`;
+  </script>
+</body>
+</html>

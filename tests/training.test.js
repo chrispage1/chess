@@ -1,0 +1,187 @@
+// Automated Training Mode Test Suite (Drills, Puzzles, Coach Analyzer, Progress Store)
+import { ChessEngine, algebraicToSquare } from '../src/chess/engine.js';
+import { DRILLS } from '../src/training/drillsData.js';
+import { PUZZLES } from '../src/training/puzzlesData.js';
+import { TrainingController } from '../src/training/trainingController.js';
+import {
+  getThreatenedSquares,
+  getUnsafeTargets,
+  analyzeBlunder,
+  evaluateMovePraise,
+} from '../src/training/coachAnalyzer.js';
+import {
+  createEmptyProgress,
+  recordDrillCompletion,
+  recordPuzzleSolved,
+  recordCoachSave,
+} from '../src/storage/trainingStore.js';
+
+function assert(cond, msg) {
+  if (!cond) throw new Error(msg);
+}
+
+function assertEq(a, b, msg) {
+  if (a !== b) throw new Error(`${msg}: expected ${b}, got ${a}`);
+}
+
+export function runTrainingTests() {
+  const tests = [
+    {
+      name: 'All 16 piece drills load cleanly and have legal moves',
+      fn: () => {
+        assertEq(DRILLS.length, 16, 'Expected 16 drills');
+        const ctrl = new TrainingController();
+        for (const d of DRILLS) {
+          assert(ctrl.startDrill(d.id), `Failed to start drill ${d.id}`);
+          let totalMoves = 0;
+          for (let sq = 0; sq < 64; sq++) {
+            const p = ctrl.engine.board[sq];
+            if (p && p[0] === 'w') totalMoves += ctrl.getLegalMovesFrom(sq).length;
+          }
+          assert(totalMoves > 0, `Drill ${d.id} has no legal moves`);
+          // Verify hint works for stage 1 and stage 2
+          const h1 = ctrl.requestHint();
+          const h2 = ctrl.requestHint();
+          assert(h1 && h1.stage === 1, `Drill ${d.id} stage 1 hint`);
+          assert(h2 && h2.stage === 2, `Drill ${d.id} stage 2 hint`);
+        }
+      },
+    },
+    {
+      name: 'Knight drill completes with 3 stars in par moves + supports undo',
+      fn: () => {
+        const ctrl = new TrainingController();
+        ctrl.startDrill('knight-1');
+        // b1 -> c3 -> e4 -> d6
+        const r1 = ctrl.attemptMove(algebraicToSquare('b1'), algebraicToSquare('c3'));
+        assert(r1.accepted && r1.collectedStar && !r1.solved, 'c3 star');
+        assert(ctrl.undo(), 'Undo works inside drill');
+        assertEq(ctrl.remainingStars.size, 3, 'Undo restores star');
+        ctrl.attemptMove(algebraicToSquare('b1'), algebraicToSquare('c3'));
+        const r2 = ctrl.attemptMove(algebraicToSquare('c3'), algebraicToSquare('e4'));
+        assert(r2.accepted && r2.collectedStar, 'e4 star');
+        const r3 = ctrl.attemptMove(algebraicToSquare('e4'), algebraicToSquare('d6'));
+        assert(r3.accepted && r3.solved && r3.starsEarned === 3, '3 stars earned');
+      },
+    },
+    {
+      name: 'Pawn promotion drill completes on promotion',
+      fn: () => {
+        const ctrl = new TrainingController();
+        ctrl.startDrill('pawn-3');
+        const r1 = ctrl.attemptMove(algebraicToSquare('e6'), algebraicToSquare('e7'));
+        assert(r1.accepted && !r1.solved, 'e6-e7');
+        const r2 = ctrl.attemptMove(algebraicToSquare('e7'), algebraicToSquare('e8'), 'q');
+        assert(r2.accepted && r2.solved && r2.starsEarned === 3, 'Promoted & 3 stars');
+      },
+    },
+    {
+      name: 'All 20 puzzles load cleanly and every curated solution is legal & solves the puzzle',
+      fn: () => {
+        assertEq(PUZZLES.length, 20, 'Expected 20 puzzles');
+        const ctrl = new TrainingController();
+        for (const p of PUZZLES) {
+          assert(p.solutions && p.solutions.length > 0, `Puzzle ${p.id} missing solutions`);
+          for (const sol of p.solutions) {
+            assert(ctrl.startPuzzle(p.id), `Failed to start puzzle ${p.id}`);
+            if (p.pack === 'escape') {
+              assert(ctrl.engine.isInCheck('w'), `Escape puzzle ${p.id} must start in check`);
+            }
+            const res = ctrl.attemptMove(
+              algebraicToSquare(sol.from),
+              algebraicToSquare(sol.to),
+              sol.promotion || null
+            );
+            assert(res.accepted && res.solved, `Solution ${sol.from}-${sol.to} failed for ${p.id}`);
+            if (p.pack === 'mate1') {
+              assertEq(ctrl.engine.getStatus().reason, 'checkmate', `Mate1 ${p.id} must be checkmate`);
+            }
+          }
+        }
+      },
+    },
+    {
+      name: 'Puzzle wrong move gives gentle nudge and keeps puzzle unsolved',
+      fn: () => {
+        const ctrl = new TrainingController();
+        ctrl.startPuzzle('mate1-1');
+        // Play a non-mate move (Rd2)
+        const res = ctrl.attemptMove(algebraicToSquare('d1'), algebraicToSquare('d2'));
+        assert(!res.accepted && res.wrongMove && !ctrl.solved, 'Wrong move rejected gently');
+        assert(res.message.includes('try again'), 'Friendly nudge message');
+      },
+    },
+    {
+      name: 'Coach analyzer detects threatened pieces, unsafe targets, blunders & praise without mutating engine',
+      fn: () => {
+        // White Queen on e2 attacked by Black Rook on e5 (undefended)
+        const e = new ChessEngine('6k1/5ppp/3p4/4r3/8/8/4QPPP/6K1 w - - 0 1');
+        const fenBefore = e.toFEN();
+        const threatened = getThreatenedSquares(e, 'w');
+        assert(threatened.has(algebraicToSquare('e2')), 'Queen on e2 flagged as threatened');
+
+        // Moving Queen to e4 hangs it to Rook on e5
+        const blunder = analyzeBlunder(e, algebraicToSquare('e2'), algebraicToSquare('e4'));
+        assert(blunder && blunder.attackerSq === algebraicToSquare('e5'), 'Blunder detected');
+
+        const unsafe = getUnsafeTargets(e, algebraicToSquare('e2'));
+        assert(unsafe.has(algebraicToSquare('e4')), 'e4 flagged as unsafe target');
+        assert(!unsafe.has(algebraicToSquare('d2')), 'd2 is safe');
+        assertEq(e.toFEN(), fenBefore, 'Engine was not mutated');
+
+        // Praise for castling
+        const castleEng = new ChessEngine('4k3/8/8/8/8/8/8/R3K2R w KQ - 0 1');
+        const before = castleEng.clone();
+        const rec = castleEng.makeMove(algebraicToSquare('e1'), algebraicToSquare('g1'));
+        const praise = evaluateMovePraise(before, rec, castleEng.getStatus());
+        assert(praise && praise.toLowerCase().includes('castle'), 'Castle praise returned');
+      },
+    },
+    {
+      name: 'Training progress & badge unlocking work and keep best star ratings',
+      fn: () => {
+        const origWindow = globalThis.window;
+        const store = new Map();
+        globalThis.window = {
+          localStorage: {
+            getItem: (k) => (store.has(k) ? store.get(k) : null),
+            setItem: (k, v) => store.set(k, v),
+          },
+        };
+        try {
+          const prog = createEmptyProgress();
+          const cat = { allDrills: DRILLS, allPuzzles: PUZZLES };
+          const b1 = recordDrillCompletion(prog, 'rook-1', 3, 3, cat);
+          assert(b1.includes('first_star'), 'first_star unlocked');
+          // Completing again with fewer stars must keep 3 stars
+          recordDrillCompletion(prog, 'rook-1', 1, 5, cat);
+          assertEq(prog.drills['rook-1'].stars, 3, 'Best star count preserved');
+
+          recordCoachSave(prog, cat);
+          recordCoachSave(prog, cat);
+          const bSave = recordCoachSave(prog, cat);
+          assert(bSave.includes('safe_hands'), 'safe_hands unlocked after 3 saves');
+
+          for (const p of PUZZLES.filter((x) => x.pack === 'mate1')) {
+            recordPuzzleSolved(prog, p.id, true, 1, cat);
+          }
+          assert(prog.badges.includes('checkmate_hero'), 'checkmate_hero unlocked');
+          assert(prog.badges.includes('puzzle_starter'), 'puzzle_starter unlocked');
+        } finally {
+          globalThis.window = origWindow;
+        }
+      },
+    },
+  ];
+
+  const results = [];
+  for (const t of tests) {
+    try {
+      t.fn();
+      results.push({ name: t.name, pass: true });
+    } catch (err) {
+      results.push({ name: t.name, pass: false, error: err.message });
+    }
+  }
+  return results;
+}
