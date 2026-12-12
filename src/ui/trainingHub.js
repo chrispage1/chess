@@ -66,6 +66,12 @@ export class TrainingHubUI {
     `;
 
     this._bindEvents();
+
+    // Smoothly keep the active tab visible in horizontally scrollable tab bar
+    const activeTabEl = this.container.querySelector('.train-tabs .seg-btn.active');
+    if (activeTabEl && typeof activeTabEl.scrollIntoView === 'function') {
+      activeTabEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+    }
   }
 
   _renderActiveTab(progress, coach) {
