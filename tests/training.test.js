@@ -8,6 +8,8 @@ import {
   getUnsafeTargets,
   analyzeBlunder,
   evaluateMovePraise,
+  describeThreat,
+  describeHighestThreat,
 } from '../src/training/coachAnalyzer.js';
 import {
   createEmptyProgress,
@@ -76,6 +78,18 @@ export function runTrainingTests() {
       },
     },
     {
+      name: 'Drill danger squares recompute when enemy piece is captured',
+      fn: () => {
+        const ctrl = new TrainingController();
+        ctrl.startDrill('rook-3');
+        assert(ctrl.dangerSquares.size > 0, 'Bishop creates danger squares');
+        // a1 -> a5 -> e5 captures the Black Bishop
+        assert(ctrl.attemptMove(algebraicToSquare('a1'), algebraicToSquare('a5')).accepted, 'a1-a5');
+        assert(ctrl.attemptMove(algebraicToSquare('a5'), algebraicToSquare('e5')).accepted, 'a5xe5');
+        assertEq(ctrl.dangerSquares.size, 0, 'Danger squares cleared after capturing Bishop');
+      },
+    },
+    {
       name: 'All 20 puzzles load cleanly and every curated solution is legal & solves the puzzle',
       fn: () => {
         assertEq(PUZZLES.length, 20, 'Expected 20 puzzles');
@@ -119,6 +133,10 @@ export function runTrainingTests() {
         const fenBefore = e.toFEN();
         const threatened = getThreatenedSquares(e, 'w');
         assert(threatened.has(algebraicToSquare('e2')), 'Queen on e2 flagged as threatened');
+        const desc = describeThreat(e, algebraicToSquare('e2'));
+        assert(desc && desc.message.includes('Queen') && desc.message.includes('Rook'), 'Threat explanation names pieces');
+        const highest = describeHighestThreat(e, 'w');
+        assert(highest && highest.sq === algebraicToSquare('e2'), 'Highest threat is Queen on e2');
 
         // Moving Queen to e4 hangs it to Rook on e5
         const blunder = analyzeBlunder(e, algebraicToSquare('e2'), algebraicToSquare('e4'));

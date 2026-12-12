@@ -42,8 +42,12 @@
         </div>
       </div>
 
-      <!-- Hint Toast (sits outside the board so all 64 squares stay unobstructed) -->
-      <div id="hint-banner" class="hint-banner hidden" role="status" aria-live="polite">
+      <div class="captured-strip captured-bottom" id="captured-bottom" aria-label="Bottom player captured pieces"></div>
+    </main>
+
+    <!-- Floating Overlay Toast Layer (never shrinks or shifts the board; flips to top in 2P Tabletop mode) -->
+    <div class="toast-layer" aria-live="polite">
+      <div id="hint-banner" class="toast toast-hint hidden" role="status">
         <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/>
         </svg>
@@ -51,23 +55,25 @@
         <button id="hint-close" class="hint-close" type="button" aria-label="Dismiss hint">&times;</button>
       </div>
 
-      <!-- Coach Mode Praise Toast -->
-      <div id="coach-toast" class="coach-toast hidden" role="status" aria-live="polite">
+      <div id="coach-toast" class="toast toast-praise hidden" role="status">
         <span class="coach-star" aria-hidden="true">&#9733;</span>
         <span id="coach-toast-text"></span>
       </div>
 
-      <!-- Coach Mode Friendly Blunder Check Banner -->
-      <div id="blunder-banner" class="blunder-banner hidden" role="alertdialog" aria-live="assertive">
+      <div id="threat-toast" class="toast toast-threat hidden" role="status">
+        <span class="threat-dot" aria-hidden="true">!</span>
+        <span id="threat-toast-text"></span>
+        <button id="threat-close" class="hint-close" type="button" aria-label="Dismiss warning">&times;</button>
+      </div>
+
+      <div id="blunder-banner" class="toast toast-blunder hidden" role="alertdialog" aria-live="assertive">
         <div class="blunder-text" id="blunder-text"></div>
         <div class="blunder-actions">
           <button id="btn-blunder-takeback" class="btn btn-primary btn-sm" type="button">Take Back</button>
           <button id="btn-blunder-play" class="btn btn-secondary btn-sm" type="button">Play Anyway</button>
         </div>
       </div>
-
-      <div class="captured-strip captured-bottom" id="captured-bottom" aria-label="Bottom player captured pieces"></div>
-    </main>
+    </div>
 
     <!-- Action Bar (Bottom in Portrait, Right Rail in Landscape) -->
     <nav class="hud-actions" aria-label="Game controls">

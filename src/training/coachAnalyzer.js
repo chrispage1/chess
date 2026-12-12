@@ -37,6 +37,65 @@ export function getThreatenedSquares(engine, color = engine.turn) {
   return threatened;
 }
 
+// Returns a kid-friendly explanation of why a red-highlighted piece on `sq` is in danger, or null.
+export function describeThreat(engine, sq) {
+  const piece = engine.board[sq];
+  if (!piece || piece[1] === 'k') return null;
+
+  const myColor = piece[0];
+  const enemy = opposite(myColor);
+  if (!engine.isSquareAttacked(sq, enemy)) return null;
+
+  const clone = engine.clone();
+  clone.turn = enemy;
+  const attackers = clone._generatePseudoLegalMoves().filter((m) => m.to === sq);
+  if (attackers.length === 0) return null;
+
+  // Pick the lowest-value attacker for the clearest explanation
+  attackers.sort((a, b) => {
+    const pa = clone.board[a.from];
+    const pb = clone.board[b.from];
+    return (PIECE_VALUES[pa[1]] || 99) - (PIECE_VALUES[pb[1]] || 99);
+  });
+
+  const att = attackers[0];
+  const attPiece = clone.board[att.from];
+  const myName = PIECE_NAMES[piece[1]];
+  const attName = PIECE_NAMES[attPiece[1]];
+  const enemyLabel = enemy === 'w' ? 'White' : 'Black';
+  const mySqAlg = squareToAlgebraic(sq);
+  const attSqAlg = squareToAlgebraic(att.from);
+  const defended = engine.isSquareAttacked(sq, myColor);
+
+  const reason = defended
+    ? `Your ${myName} on ${mySqAlg} is in danger — ${enemyLabel}'s ${attName} (${attSqAlg}) can capture it!`
+    : `Your ${myName} on ${mySqAlg} is undefended — ${enemyLabel}'s ${attName} (${attSqAlg}) can capture it for free!`;
+
+  return {
+    sq,
+    attackerSq: att.from,
+    message: reason,
+  };
+}
+
+// Summarizes the highest-value red-highlighted piece for `color`, or null if none.
+export function describeHighestThreat(engine, color = engine.turn) {
+  const threatened = getThreatenedSquares(engine, color);
+  if (threatened.size === 0) return null;
+
+  let bestSq = null;
+  let bestVal = -1;
+  for (const sq of threatened) {
+    const p = engine.board[sq];
+    const v = p ? PIECE_VALUES[p[1]] : 0;
+    if (v > bestVal) {
+      bestVal = v;
+      bestSq = sq;
+    }
+  }
+  return bestSq !== null ? describeThreat(engine, bestSq) : null;
+}
+
 // Given a selected square and its legal moves, returns a Set of destination squares
 // where moving the piece would immediately hang it for a net material loss >= 2.
 export function getUnsafeTargets(engine, fromSq) {

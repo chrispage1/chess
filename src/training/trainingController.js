@@ -119,6 +119,7 @@ export class TrainingController {
     this.engine = new ChessEngine(snap.fen);
     this.remainingStars = new Set(snap.stars);
     this.movesCount = snap.movesCount;
+    this.hintStage = 0;
     this.dangerSquares = this._computeDangerSquares();
     this.feedbackText = this.item.prompt;
     this.feedbackTone = 'neutral';
@@ -156,6 +157,7 @@ export class TrainingController {
     this.engine.turn = 'w';
     this.movesCount++;
     this.hintStage = 0;
+    this.dangerSquares = this._computeDangerSquares();
 
     let collectedStar = false;
     if (this.remainingStars.has(toSq)) {

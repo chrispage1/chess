@@ -15,6 +15,8 @@ import {
   getUnsafeTargets,
   analyzeBlunder,
   evaluateMovePraise,
+  describeThreat,
+  describeHighestThreat,
 } from './training/coachAnalyzer.js';
 import { DEFAULT_SETTINGS, loadSession, saveSession, clearGameMoves } from './storage/sessionStore.js';
 import {
@@ -57,6 +59,8 @@ class ChessApp {
     this._hintReqToken = 0;
     this._gameOverTimer = null;
     this._praiseTimer = null;
+    this._threatTimer = null;
+    this._promoOpenedAt = 0;
     this._renderScheduled = false;
 
     this._cacheDom();
@@ -83,6 +87,10 @@ class ChessApp {
 
       coachToast: document.getElementById('coach-toast'),
       coachToastText: document.getElementById('coach-toast-text'),
+
+      threatToast: document.getElementById('threat-toast'),
+      threatToastText: document.getElementById('threat-toast-text'),
+      threatClose: document.getElementById('threat-close'),
 
       blunderBanner: document.getElementById('blunder-banner'),
       blunderText: document.getElementById('blunder-text'),
@@ -210,6 +218,20 @@ class ChessApp {
         this.selectedSq = sq;
         this.legalTargets = targets;
         this.captureTargets = captures || new Set();
+        // If player selects a red-highlighted piece in Coach Mode, explain why it's in danger
+        if (
+          sq !== null &&
+          !this.training.active &&
+          this.settings.coach.enabled &&
+          this.settings.coach.showThreats &&
+          !this.pendingBlunder
+        ) {
+          const threatened = getThreatenedSquares(this.engine, this.engine.turn);
+          if (threatened.has(sq)) {
+            const info = describeThreat(this.engine, sq);
+            if (info) this._showThreatToast(info.message, this.engine.turn);
+          }
+        }
         this._requestRender();
       },
       onDragUpdate: (drag, hoverSq) => {
@@ -378,6 +400,7 @@ class ChessApp {
   _startTrainingDrill(drillId) {
     this._clearBlunder();
     this._clearPraise();
+    this._clearThreatToast();
     this._clearHint();
     this.isThinking = false;
     this._cancelPendingWorkerRequests();
@@ -393,6 +416,7 @@ class ChessApp {
   _startTrainingPuzzle(puzzleId) {
     this._clearBlunder();
     this._clearPraise();
+    this._clearThreatToast();
     this._clearHint();
     this.isThinking = false;
     this._cancelPendingWorkerRequests();
@@ -537,13 +561,52 @@ class ChessApp {
     this._commitMove(fromSq, toSq, null, !viaDrag, true);
   }
 
+  _isTopPlayerSide(color) {
+    if (this.training.active) return false;
+    if (this.settings.mode !== '2p' || !this.settings.tabletopFlip) return false;
+    const topColor = this.renderer && this.renderer.flipped ? 'w' : 'b';
+    return color === topColor;
+  }
+
+  _positionToast(el, forColor) {
+    if (!el) return;
+    el.classList.toggle('toast-top-player', this._isTopPlayerSide(forColor));
+  }
+
+  _showThreatToast(text, forColor = this.engine.turn, autoDismissMs = 4500) {
+    if (!text) return;
+    if (this._threatTimer) clearTimeout(this._threatTimer);
+    this._clearHint();
+    this._clearPraise();
+    this._positionToast(this.el.threatToast, forColor);
+    this.el.threatToastText.textContent = text;
+    this.el.threatToast.classList.remove('hidden');
+    if (autoDismissMs > 0) {
+      this._threatTimer = setTimeout(() => {
+        this._threatTimer = null;
+        this.el.threatToast.classList.add('hidden');
+      }, autoDismissMs);
+    }
+  }
+
+  _clearThreatToast() {
+    if (this._threatTimer) {
+      clearTimeout(this._threatTimer);
+      this._threatTimer = null;
+    }
+    this.el.threatToast.classList.add('hidden');
+  }
+
   _showBlunderCheck(fromSq, toSq, promotion, viaDrag, info) {
     this._clearHint();
     this._clearPraise();
+    this._clearThreatToast();
     this.pendingBlunder = { fromSq, toSq, promotion, viaDrag, info };
+    this._positionToast(this.el.blunderBanner, this.engine.turn);
     this.el.blunderText.textContent = info.message;
     this.el.blunderBanner.classList.remove('hidden');
     this.sound.playGentleNudge();
+    this._updateHUD();
     this._requestRender();
   }
 
@@ -552,9 +615,11 @@ class ChessApp {
     this.el.blunderBanner.classList.add('hidden');
   }
 
-  _showPraise(text) {
+  _showPraise(text, forColor = this.engine.turn) {
     if (!text) return;
     if (this._praiseTimer) clearTimeout(this._praiseTimer);
+    this._clearThreatToast();
+    this._positionToast(this.el.coachToast, forColor);
     this.el.coachToastText.textContent = text;
     this.el.coachToast.classList.remove('hidden');
     this._praiseTimer = setTimeout(() => {
@@ -573,6 +638,7 @@ class ChessApp {
 
   _openPromotionPicker(fromSq, toSq, color, viaDrag) {
     this.pendingPromotion = { fromSq, toSq, viaDrag };
+    this._promoOpenedAt = performance.now();
     const shouldRotate =
       !this.training.active &&
       this.settings.mode === '2p' &&
@@ -603,6 +669,14 @@ class ChessApp {
         if (this.training.active) {
           this._handleTrainingMove(pending.fromSq, pending.toSq, p.type, pending.viaDrag);
         } else {
+          // Run Coach Mode Blunder Check on promotion moves too
+          if (this.settings.coach.enabled && this.settings.coach.blunderCheck) {
+            const blunder = analyzeBlunder(this.engine, pending.fromSq, pending.toSq, p.type);
+            if (blunder) {
+              this._showBlunderCheck(pending.fromSq, pending.toSq, p.type, pending.viaDrag, blunder);
+              return;
+            }
+          }
           this._commitMove(pending.fromSq, pending.toSq, p.type, !pending.viaDrag, true);
         }
       });
@@ -629,6 +703,7 @@ class ChessApp {
 
     this._clearHint();
     this._clearBlunder();
+    this._clearThreatToast();
     this.input.clearSelection();
     this.gameOverDismissed = false;
     this._persist();
@@ -649,9 +724,28 @@ class ChessApp {
       this.sound.playMove();
     }
 
+    let showedPraise = false;
     if (engineBefore) {
       const praise = evaluateMovePraise(engineBefore, record, status);
-      if (praise) this._showPraise(praise);
+      if (praise) {
+        this._showPraise(praise, record.piece[0]);
+        showedPraise = true;
+      }
+    }
+
+    // If Coach Mode Danger Radar is active and the next human player has a red-highlighted piece,
+    // explain what is in danger (on that player's side in Tabletop mode!)
+    if (
+      !showedPraise &&
+      !status.over &&
+      this.settings.coach.enabled &&
+      this.settings.coach.showThreats &&
+      (this.settings.mode === '2p' || this.engine.turn === this.settings.humanColor)
+    ) {
+      const threat = describeHighestThreat(this.engine, this.engine.turn);
+      if (threat) {
+        this._showThreatToast(threat.message, this.engine.turn, 4200);
+      }
     }
 
     this._updateHUD();
@@ -712,7 +806,9 @@ class ChessApp {
       if (!hint) return;
       this.hint = hint.move ? { move: hint.move, reason: hint.reason } : null;
       this.trainingHintSourceSq = hint.sourceOnlySq ?? null;
-      this.el.hintText.textContent = hint.reason;
+      this._positionToast(this.el.hintBanner, 'w');
+      this.el.hintText.textContent =
+        hint.stage === 1 ? `${hint.reason} (Tap Hint again for arrow)` : hint.reason;
       this.el.hintBanner.classList.remove('hidden');
       this.el.btnHint.classList.add('hint-active');
       this.sound.playHint();
@@ -721,6 +817,9 @@ class ChessApp {
     }
 
     const token = ++this._hintReqToken;
+    this._clearThreatToast();
+    this._clearPraise();
+    this._positionToast(this.el.hintBanner, this.engine.turn);
     this.el.btnHint.disabled = true;
     this.el.hintText.textContent = 'Thinking of a good move...';
     this.el.hintBanner.classList.remove('hidden');
@@ -733,6 +832,7 @@ class ChessApp {
       }
       if (hint && hint.move) {
         this.hint = hint;
+        this._positionToast(this.el.hintBanner, this.engine.turn);
         this.el.hintText.textContent = hint.reason;
         this.el.hintBanner.classList.remove('hidden');
         this.el.btnHint.classList.add('hint-active');
@@ -795,6 +895,7 @@ class ChessApp {
     this._clearHint();
     this._clearBlunder();
     this._clearPraise();
+    this._clearThreatToast();
     this._cancelPromotion();
     this.renderer.cancelAnimation();
     this.input.clearSelection();
@@ -825,6 +926,7 @@ class ChessApp {
     this._clearHint();
     this._clearBlunder();
     this._clearPraise();
+    this._clearThreatToast();
     this._cancelPromotion();
     this.renderer.cancelAnimation();
     this.input.clearSelection();
@@ -1095,6 +1197,9 @@ class ChessApp {
       this._clearHint();
       this._requestRender();
     });
+    if (this.el.threatClose) {
+      this.el.threatClose.addEventListener('click', () => this._clearThreatToast());
+    }
 
     this.el.btnUndo.addEventListener('click', () => this._handleUndo());
     this.el.btnTrain.addEventListener('click', () => this._openTrainingHub());
@@ -1120,8 +1225,13 @@ class ChessApp {
 
     // Blunder check buttons
     this.el.btnBlunderTakeback.addEventListener('click', () => {
+      const turnColor = this.engine.turn;
       this._clearBlunder();
-      recordCoachSave(this.trainingProgress, CATALOG);
+      const newlyUnlocked = recordCoachSave(this.trainingProgress, CATALOG);
+      this._updateHUD();
+      if (newlyUnlocked && newlyUnlocked.includes('safe_hands')) {
+        this._showPraise('New Badge Unlocked: Safe Hands!', turnColor);
+      }
       this._requestRender();
     });
 
@@ -1183,12 +1293,14 @@ class ChessApp {
       this._resetGame();
     });
 
-    // Promotion cancel & backdrop dismiss
+    // Promotion cancel & backdrop dismiss (ignore ghost clicks right after opening)
     if (this.el.btnPromoCancel) {
       this.el.btnPromoCancel.addEventListener('click', () => this._cancelPromotion());
     }
     this.el.modalPromotion.addEventListener('click', (e) => {
-      if (e.target === this.el.modalPromotion) this._cancelPromotion();
+      if (e.target === this.el.modalPromotion && performance.now() - this._promoOpenedAt > 300) {
+        this._cancelPromotion();
+      }
     });
 
     // Escape key closes any open modal
@@ -1210,8 +1322,15 @@ class ChessApp {
       });
     });
 
-    // Sync across tabs
+    // Sync across tabs (both active game and training progress)
     window.addEventListener('storage', (e) => {
+      if (e.key === 'touch_chess_training_v1') {
+        this.trainingProgress = loadTrainingProgress();
+        if (!this.el.modalTraining.classList.contains('hidden')) {
+          this.trainingHub.render();
+        }
+        return;
+      }
       if (e.key !== 'touch_chess_session_v1') return;
       const synced = loadSession();
       if (!synced) return;
@@ -1219,6 +1338,7 @@ class ChessApp {
       this._cancelPendingWorkerRequests();
       this._clearHint();
       this._clearBlunder();
+      this._clearThreatToast();
       this._cancelPromotion();
       this.renderer.cancelAnimation();
       this.input.clearSelection();
@@ -1246,7 +1366,6 @@ class ChessApp {
       this.el.modalSettings,
       this.el.modalRules,
       this.el.modalTraining,
-      this.el.modalTrainingComplete,
       this.el.modalGameover,
     ].forEach((backdrop) => {
       backdrop.addEventListener('click', (e) => {

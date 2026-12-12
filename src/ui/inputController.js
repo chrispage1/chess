@@ -33,6 +33,7 @@ export class InputController {
 
   _bind() {
     this.canvas.addEventListener('pointerdown', this._onPointerDown);
+    this.canvas.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
     window.addEventListener('pointermove', this._onPointerMove);
     window.addEventListener('pointerup', this._onPointerUp);
     window.addEventListener('pointercancel', this._onPointerCancel);

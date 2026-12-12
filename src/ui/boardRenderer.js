@@ -248,16 +248,22 @@ export class BoardRenderer {
         const cx = (vc + 0.5) * sqSize;
         const cy = (vr + 0.5) * sqSize;
         const isCapture = Boolean(board[targetSq]) || Boolean(captureTargets && captureTargets.has(targetSq));
+        const isStarOrGoal = Boolean(
+          (trainingOverlay?.stars && trainingOverlay.stars.has(targetSq)) ||
+          (trainingOverlay?.goalSq !== null && trainingOverlay?.goalSq === targetSq)
+        );
         const isUnsafe = Boolean(unsafeSet && unsafeSet.has(targetSq));
 
-        if (isCapture) {
+        if (isCapture || isStarOrGoal) {
           ctx.beginPath();
           ctx.arc(cx, cy, sqSize * 0.43, 0, Math.PI * 2);
           ctx.strokeStyle = isUnsafe
             ? 'rgba(239, 68, 68, 0.85)'
-            : isLight
-              ? THEME.captureRingLight
-              : THEME.captureRingDark;
+            : isStarOrGoal
+              ? 'rgba(245, 158, 11, 0.78)'
+              : isLight
+                ? THEME.captureRingLight
+                : THEME.captureRingDark;
           ctx.lineWidth = Math.max(3, sqSize * 0.09);
           ctx.stroke();
         } else if (isUnsafe) {
