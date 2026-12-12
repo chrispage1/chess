@@ -4,6 +4,7 @@
 import { ChessEngine, algebraicToSquare, squareToAlgebraic, PIECE_NAMES } from '../chess/engine.js';
 import { DRILLS } from './drillsData.js';
 import { PUZZLES } from './puzzlesData.js';
+import { ENDGAMES } from './endgamesData.js';
 
 export class TrainingController {
   constructor() {
@@ -74,6 +75,29 @@ export class TrainingController {
     return true;
   }
 
+  startEndgame(endgameId) {
+    const endgame = ENDGAMES.find((e) => e.id === endgameId);
+    if (!endgame) return false;
+
+    this.active = true;
+    this.kind = 'endgame';
+    this.item = endgame;
+    this.engine = new ChessEngine(endgame.fen);
+    this.movesCount = 0;
+    this.attempts = 0;
+    this.hintStage = 0;
+    this.usedHint = false;
+    this.solved = false;
+    this.remainingStars = new Set();
+    this.goalSq = null;
+    this.dangerSquares = new Set();
+    this.starBursts = [];
+    this.feedbackText = endgame.prompt;
+    this.feedbackTone = 'neutral';
+    this._moveHistory = [];
+    return true;
+  }
+
   exit() {
     this.active = false;
     this.kind = null;
@@ -86,7 +110,8 @@ export class TrainingController {
   restart() {
     if (!this.active || !this.item) return;
     if (this.kind === 'drill') this.startDrill(this.item.id);
-    else this.startPuzzle(this.item.id);
+    else if (this.kind === 'puzzle') this.startPuzzle(this.item.id);
+    else if (this.kind === 'endgame') this.startEndgame(this.item.id);
   }
 
   _computeDangerSquares() {
@@ -110,11 +135,26 @@ export class TrainingController {
   }
 
   canUndo() {
-    return this.active && this.kind === 'drill' && this._moveHistory.length > 0 && !this.solved;
+    if (!this.active) return false;
+    if (this.kind === 'drill') return this._moveHistory.length > 0 && !this.solved;
+    if (this.kind === 'endgame') return this.engine.history.length > 0;
+    return false;
   }
 
   undo() {
     if (!this.canUndo()) return false;
+    if (this.kind === 'endgame') {
+      // Undo back to White's turn
+      this.engine.undo();
+      if (this.engine.history.length > 0 && this.engine.turn !== 'w') {
+        this.engine.undo();
+      }
+      this.solved = false;
+      this.hintStage = 0;
+      this.feedbackText = this.item.prompt;
+      this.feedbackTone = 'neutral';
+      return true;
+    }
     const snap = this._moveHistory.pop();
     this.engine = new ChessEngine(snap.fen);
     this.remainingStars = new Set(snap.stars);
@@ -126,14 +166,74 @@ export class TrainingController {
     return true;
   }
 
-  // Returns { accepted, solved, collectedStar, starsEarned, message, wrongMove }
+  // Returns { accepted, solved, collectedStar, starsEarned, message, wrongMove, endgameDraw, needsRobotReply }
   attemptMove(fromSq, toSq, promotion = null) {
     if (!this.active || this.solved) return { accepted: false };
 
     if (this.kind === 'drill') {
       return this._attemptDrillMove(fromSq, toSq, promotion);
     }
+    if (this.kind === 'endgame') {
+      return this._attemptEndgameMove(fromSq, toSq, promotion);
+    }
     return this._attemptPuzzleMove(fromSq, toSq, promotion);
+  }
+
+  _attemptEndgameMove(fromSq, toSq, promotion) {
+    const rec = this.engine.makeMove(fromSq, toSq, promotion);
+    if (!rec) return { accepted: false };
+
+    this.movesCount++;
+    this.hintStage = 0;
+    const status = this.engine.getStatus();
+
+    if (status.over) {
+      if (status.reason === 'checkmate' && status.winner === 'w') {
+        this.solved = true;
+        const starsEarned = this.usedHint ? 2 : 3;
+        const msg = `Checkmate! You finished "${this.item.title}"!`;
+        this.feedbackText = msg;
+        this.feedbackTone = 'good';
+        return { accepted: true, solved: true, starsEarned, message: msg, record: rec };
+      }
+      const drawMsg =
+        status.reason === 'stalemate'
+          ? 'Oops, Stalemate! Tap Undo or Retry and leave the Black King a square to move until checkmate!'
+          : status.reason === 'checkmate'
+            ? 'The Robot won that round — tap Retry to try again!'
+            : 'That ended in a draw — tap Undo or Retry to go for checkmate!';
+      this.feedbackText = drawMsg;
+      this.feedbackTone = 'nudge';
+      return { accepted: true, solved: false, endgameDraw: true, message: drawMsg, record: rec };
+    }
+
+    this.feedbackText = status.inCheck ? 'Nice check! Robot is thinking...' : 'Robot is thinking...';
+    this.feedbackTone = status.inCheck ? 'good' : 'neutral';
+    return {
+      accepted: true,
+      solved: false,
+      needsRobotReply: this.engine.turn === 'b',
+      message: this.feedbackText,
+      record: rec,
+    };
+  }
+
+  applyEndgameRobotMove(move) {
+    if (!this.active || this.kind !== 'endgame' || !move) return null;
+    const rec = this.engine.makeMove(move.from, move.to, move.promotion || null);
+    if (!rec) return null;
+    const status = this.engine.getStatus();
+    if (status.over) {
+      this.feedbackText =
+        status.reason === 'checkmate'
+          ? 'The Robot won that round — tap Retry to try again!'
+          : 'Draw — tap Retry to try again!';
+      this.feedbackTone = 'nudge';
+    } else {
+      this.feedbackText = this.item.prompt;
+      this.feedbackTone = 'neutral';
+    }
+    return { record: rec, status };
   }
 
   _attemptDrillMove(fromSq, toSq, promotion) {
@@ -351,6 +451,10 @@ export class TrainingController {
     if (this.kind === 'drill') {
       const idx = DRILLS.findIndex((d) => d.id === this.item.id);
       return idx >= 0 && idx + 1 < DRILLS.length ? DRILLS[idx + 1].id : null;
+    }
+    if (this.kind === 'endgame') {
+      const idx = ENDGAMES.findIndex((e) => e.id === this.item.id);
+      return idx >= 0 && idx + 1 < ENDGAMES.length ? ENDGAMES[idx + 1].id : null;
     }
     const packPuzzles = PUZZLES.filter((p) => p.pack === this.item.pack);
     const idx = packPuzzles.findIndex((p) => p.id === this.item.id);

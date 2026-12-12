@@ -9,6 +9,7 @@ import { renderRulesContent } from './ui/rulesGuide.js';
 import { TrainingHubUI } from './ui/trainingHub.js';
 import { DRILLS } from './training/drillsData.js';
 import { PUZZLES } from './training/puzzlesData.js';
+import { ENDGAMES } from './training/endgamesData.js';
 import { TrainingController } from './training/trainingController.js';
 import {
   getThreatenedSquares,
@@ -24,11 +25,12 @@ import {
   loadTrainingProgress,
   recordDrillCompletion,
   recordPuzzleSolved,
+  recordEndgameWin,
   recordCoachSave,
   resetTrainingProgress,
 } from './storage/trainingStore.js';
 
-const CATALOG = { allDrills: DRILLS, allPuzzles: PUZZLES };
+const CATALOG = { allDrills: DRILLS, allPuzzles: PUZZLES, allEndgames: ENDGAMES };
 
 class ChessApp {
   constructor() {
@@ -51,6 +53,7 @@ class ChessApp {
     this.isThinking = false;
     this.pendingPromotion = null;
     this.pendingBlunder = null; // { fromSq, toSq, promotion, viaDrag, info }
+    this.activeThreatArrow = null; // { from, to } visual attacker arrow when a red-highlighted piece is tapped
     this.gameOverDismissed = false;
 
     this._worker = null;
@@ -193,6 +196,10 @@ class ChessApp {
         this._closeModal(this.el.modalTraining);
         this._startTrainingPuzzle(puzzleId);
       },
+      onStartEndgame: (endgameId) => {
+        this._closeModal(this.el.modalTraining);
+        this._startTrainingEndgame(endgameId);
+      },
       onUpdateCoach: (partial) => {
         this.settings.coach = { ...this.settings.coach, ...partial };
         this._persist();
@@ -218,7 +225,8 @@ class ChessApp {
         this.selectedSq = sq;
         this.legalTargets = targets;
         this.captureTargets = captures || new Set();
-        // If player selects a red-highlighted piece in Coach Mode, explain why it's in danger
+        // If player selects a red-highlighted piece in Coach Mode, explain why it's in danger + show attacker arrow
+        this.activeThreatArrow = null;
         if (
           sq !== null &&
           !this.training.active &&
@@ -229,7 +237,10 @@ class ChessApp {
           const threatened = getThreatenedSquares(this.engine, this.engine.turn);
           if (threatened.has(sq)) {
             const info = describeThreat(this.engine, sq);
-            if (info) this._showThreatToast(info.message, this.engine.turn);
+            if (info) {
+              this.activeThreatArrow = { from: info.attackerSq, to: info.sq };
+              this._showThreatToast(info.message, this.engine.turn);
+            }
           }
         }
         this._requestRender();
@@ -312,9 +323,9 @@ class ChessApp {
     }
   }
 
-  _runAI(type) {
-    const fen = this.engine.toFEN();
-    const difficulty = this.settings.difficulty;
+  _runAI(type, { fenOverride = null, difficultyOverride = null } = {}) {
+    const fen = fenOverride || this.engine.toFEN();
+    const difficulty = difficultyOverride || this.settings.difficulty;
 
     if (this._worker) {
       const id = ++this._workerReqId;
@@ -326,7 +337,7 @@ class ChessApp {
 
     return new Promise((resolve) => {
       setTimeout(() => {
-        const clone = this.engine.clone();
+        const clone = fenOverride ? new ChessEngine(fenOverride) : this.engine.clone();
         if (type === 'move') {
           resolve({ move: findBestMove(clone, difficulty) });
         } else {
@@ -384,7 +395,12 @@ class ChessApp {
   _canHumanMove() {
     if (this.pendingPromotion || this.pendingBlunder) return false;
     if (this.training.active) {
-      return !this.training.solved;
+      if (this.training.solved || this.isThinking) return false;
+      if (this.training.kind === 'endgame') {
+        const st = this.training.engine.getStatus();
+        return !st.over && this.training.engine.turn === 'w';
+      }
+      return true;
     }
     if (this.isThinking) return false;
     const status = this.engine.getStatus();
@@ -424,6 +440,22 @@ class ChessApp {
     this.input.clearSelection();
 
     if (!this.training.startPuzzle(puzzleId)) return;
+    this._syncRendererOptions();
+    this._updateHUD();
+    this._requestRender();
+  }
+
+  _startTrainingEndgame(endgameId) {
+    this._clearBlunder();
+    this._clearPraise();
+    this._clearThreatToast();
+    this._clearHint();
+    this.isThinking = false;
+    this._cancelPendingWorkerRequests();
+    this.renderer.cancelAnimation();
+    this.input.clearSelection();
+
+    if (!this.training.startEndgame(endgameId)) return;
     this._syncRendererOptions();
     this._updateHUD();
     this._requestRender();
@@ -473,6 +505,13 @@ class ChessApp {
           this.training.movesCount,
           CATALOG
         );
+      } else if (this.training.kind === 'endgame') {
+        newlyUnlocked = recordEndgameWin(
+          this.trainingProgress,
+          this.training.item.id,
+          res.starsEarned,
+          CATALOG
+        );
       } else {
         newlyUnlocked = recordPuzzleSolved(
           this.trainingProgress,
@@ -485,6 +524,15 @@ class ChessApp {
       this._updateHUD();
       this._requestRender();
       setTimeout(() => this._showTrainingCelebration(res, newlyUnlocked), 340);
+    } else if (res.needsRobotReply) {
+      this.sound.playMove();
+      this._updateHUD();
+      this._requestRender();
+      this._triggerEndgameRobotTurn();
+    } else if (res.endgameDraw) {
+      this.sound.playGentleNudge();
+      this._updateHUD();
+      this._requestRender();
     } else if (res.collectedStar) {
       this.sound.playStar();
       this._updateHUD();
@@ -496,14 +544,55 @@ class ChessApp {
     }
   }
 
+  async _triggerEndgameRobotTurn() {
+    if (!this.training.active || this.training.kind !== 'endgame') return;
+    if (this.training.engine.turn !== 'b') return;
+    const fenAtStart = this.training.engine.toFEN();
+    const diff = this.training.item?.difficulty || 'easy';
+
+    this.isThinking = true;
+    this._updateHUD();
+    const minDelay = new Promise((r) => setTimeout(r, 340));
+
+    try {
+      const [{ move }] = await Promise.all([
+        this._runAI('move', { fenOverride: fenAtStart, difficultyOverride: diff }),
+        minDelay,
+      ]);
+      if (!this.isThinking || !this.training.active || this.training.engine.toFEN() !== fenAtStart) {
+        return;
+      }
+      this.isThinking = false;
+      if (move) {
+        const movingPiece = this.training.engine.board[move.from];
+        const applied = this.training.applyEndgameRobotMove(move);
+        if (applied && movingPiece) {
+          this.renderer.animateMove(this.training.engine.board[move.to] || movingPiece, move.from, move.to, 175);
+          if (applied.record.captured) this.sound.playCapture();
+          else this.sound.playMove();
+        }
+      }
+    } catch {
+      this.isThinking = false;
+    } finally {
+      this._updateHUD();
+      this._requestRender();
+    }
+  }
+
   _showTrainingCelebration(res, newlyUnlocked) {
     if (!this.training.active || !this.training.solved) return;
 
-    if (this.training.kind === 'drill') {
-      const stars = res.starsEarned || 1;
+    if (this.training.kind === 'drill' || this.training.kind === 'endgame') {
+      const stars = res.starsEarned || 2;
       this.el.trainDoneStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       this.el.trainDoneStars.classList.remove('hidden');
-      this.el.trainDoneTitle.textContent = stars === 3 ? 'Superstar!' : 'Drill Complete!';
+      this.el.trainDoneTitle.textContent =
+        this.training.kind === 'endgame'
+          ? 'Checkmate!'
+          : stars === 3
+            ? 'Superstar!'
+            : 'Drill Complete!';
     } else {
       this.el.trainDoneStars.textContent = '★';
       this.el.trainDoneStars.classList.remove('hidden');
@@ -594,6 +683,7 @@ class ChessApp {
       clearTimeout(this._threatTimer);
       this._threatTimer = null;
     }
+    this.activeThreatArrow = null;
     this.el.threatToast.classList.add('hidden');
   }
 
@@ -800,8 +890,39 @@ class ChessApp {
   async _requestHint() {
     if (!this._canHumanMove()) return;
 
-    // 2-stage friendly hint inside Training Mode
+    // 2-stage friendly hint inside Training Mode (or AI hint in Endgames)
     if (this.training.active) {
+      if (this.training.kind === 'endgame') {
+        this.training.usedHint = true;
+        const token = ++this._hintReqToken;
+        this._positionToast(this.el.hintBanner, 'w');
+        this.el.btnHint.disabled = true;
+        this.el.hintText.textContent = 'Thinking of a good move...';
+        this.el.hintBanner.classList.remove('hidden');
+        const fenAtStart = this.training.engine.toFEN();
+        try {
+          const { hint } = await this._runAI('hint', { fenOverride: fenAtStart });
+          if (token !== this._hintReqToken || !this.training.active || this.training.engine.toFEN() !== fenAtStart) {
+            return;
+          }
+          if (hint && hint.move) {
+            this.hint = hint;
+            this.el.hintText.textContent = hint.reason;
+            this.el.hintBanner.classList.remove('hidden');
+            this.el.btnHint.classList.add('hint-active');
+            this.sound.playHint();
+            this._requestRender();
+          } else {
+            this._clearHint();
+          }
+        } catch {
+          if (token === this._hintReqToken) this._clearHint();
+        } finally {
+          this._updateHUD();
+        }
+        return;
+      }
+
       const hint = this.training.requestHint();
       if (!hint) return;
       this.hint = hint.move ? { move: hint.move, reason: hint.reason } : null;
@@ -877,6 +998,8 @@ class ChessApp {
     if (!this._canUndo()) return;
 
     if (this.training.active) {
+      this.isThinking = false;
+      this._cancelPendingWorkerRequests();
       this._clearHint();
       this.renderer.cancelAnimation();
       this.input.clearSelection();
@@ -1014,6 +1137,9 @@ class ChessApp {
     if (this.training.kind === 'drill' && this.training.item.parentTip) {
       this.el.trainingTip.textContent = `Tip: ${this.training.item.parentTip}`;
       this.el.trainingTip.classList.remove('hidden');
+    } else if (this.training.kind === 'endgame' && this.training.item.tip) {
+      this.el.trainingTip.textContent = `Tip: ${this.training.item.tip}`;
+      this.el.trainingTip.classList.remove('hidden');
     } else {
       this.el.trainingTip.classList.add('hidden');
     }
@@ -1026,6 +1152,10 @@ class ChessApp {
       const got = total - this.training.remainingStars.size;
       const progressText = total > 0 ? ` · ★ ${got}/${total}` : '';
       this.el.statusText.textContent = `${this.training.item.title}${progressText}`;
+    } else if (this.training.kind === 'endgame') {
+      this.el.statusText.textContent = this.isThinking
+        ? 'Robot is thinking...'
+        : `Endgame: ${this.training.item.title}`;
     } else {
       this.el.statusText.textContent = `Puzzle: ${this.training.item.title}`;
     }
@@ -1034,7 +1164,7 @@ class ChessApp {
     this.el.modeBadge.classList.add('training-exit-pill');
     this.el.btnResetLabel.textContent = 'Retry';
     this.el.btnTrain.classList.add('hint-active');
-    this.el.btnHint.disabled = this.training.solved;
+    this.el.btnHint.disabled = !this._canHumanMove();
     this.el.btnUndo.disabled = !this._canUndo();
   }
 
@@ -1118,6 +1248,9 @@ class ChessApp {
         from: this.pendingBlunder.info.attackerSq,
         to: this.pendingBlunder.toSq,
       };
+      hasAny = true;
+    } else if (this.activeThreatArrow) {
+      overlay.blunderArrow = this.activeThreatArrow;
       hasAny = true;
     }
 
@@ -1261,12 +1394,15 @@ class ChessApp {
         return;
       }
       if (this.training.kind === 'drill') this._startTrainingDrill(nextId);
+      else if (this.training.kind === 'endgame') this._startTrainingEndgame(nextId);
       else this._startTrainingPuzzle(nextId);
     });
 
     // Reset (or Retry in Training Mode)
     this.el.btnReset.addEventListener('click', () => {
       if (this.training.active) {
+        this.isThinking = false;
+        this._cancelPendingWorkerRequests();
         this.training.restart();
         this._clearHint();
         this.renderer.cancelAnimation();

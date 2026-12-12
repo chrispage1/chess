@@ -2,6 +2,7 @@
 
 import { DRILLS, DRILL_PIECE_ORDER } from '../training/drillsData.js';
 import { PUZZLES, PUZZLE_PACKS } from '../training/puzzlesData.js';
+import { ENDGAMES } from '../training/endgamesData.js';
 import { BADGE_DEFS } from '../storage/trainingStore.js';
 import { getPieceDataUrl } from './pieces.js';
 
@@ -54,6 +55,7 @@ export class TrainingHubUI {
       <div class="segmented train-tabs" role="tablist">
         <button class="seg-btn ${this.activeTab === 'drills' ? 'active' : ''}" data-tab="drills" type="button" role="tab">Pieces</button>
         <button class="seg-btn ${this.activeTab === 'puzzles' ? 'active' : ''}" data-tab="puzzles" type="button" role="tab">Puzzles</button>
+        <button class="seg-btn ${this.activeTab === 'endgames' ? 'active' : ''}" data-tab="endgames" type="button" role="tab">Endgames</button>
         <button class="seg-btn ${this.activeTab === 'coach' ? 'active' : ''}" data-tab="coach" type="button" role="tab">Coach</button>
         <button class="seg-btn ${this.activeTab === 'badges' ? 'active' : ''}" data-tab="badges" type="button" role="tab">Badges</button>
       </div>
@@ -69,8 +71,34 @@ export class TrainingHubUI {
   _renderActiveTab(progress, coach) {
     if (this.activeTab === 'drills') return this._renderDrillsTab(progress);
     if (this.activeTab === 'puzzles') return this._renderPuzzlesTab(progress);
+    if (this.activeTab === 'endgames') return this._renderEndgamesTab(progress);
     if (this.activeTab === 'coach') return this._renderCoachTab(coach);
     return this._renderBadgesTab(progress);
+  }
+
+  _renderEndgamesTab(progress) {
+    const wonCount = ENDGAMES.filter((e) => progress.endgames?.[e.id]?.completed).length;
+    const cards = ENDGAMES.map((eg, idx) => {
+      const rec = progress.endgames?.[eg.id];
+      const stars = rec?.completed ? rec.stars || 2 : 0;
+      return `
+        <button class="train-card ${rec?.completed ? 'done' : ''}" data-endgame-id="${eg.id}" type="button">
+          <div class="train-card-top">
+            <span class="train-card-num">#${idx + 1}</span>
+            ${renderStarsHtml(stars, 3)}
+          </div>
+          <div class="train-card-title">${eg.title}</div>
+          <div class="train-group-sub">${eg.subtitle}</div>
+        </button>
+      `;
+    }).join('');
+
+    return `
+      <div class="coach-intro">
+        Practice finishing checkmates against a friendly Robot! (${wonCount}/${ENDGAMES.length} won)
+      </div>
+      <div class="train-card-grid">${cards}</div>
+    `;
   }
 
   _renderDrillsTab(progress) {
@@ -238,6 +266,10 @@ export class TrainingHubUI {
 
     this.container.querySelectorAll('[data-puzzle-id]').forEach((btn) => {
       btn.addEventListener('click', () => this.callbacks.onStartPuzzle(btn.dataset.puzzleId));
+    });
+
+    this.container.querySelectorAll('[data-endgame-id]').forEach((btn) => {
+      btn.addEventListener('click', () => this.callbacks.onStartEndgame(btn.dataset.endgameId));
     });
 
     const bindCoach = (id, key) => {

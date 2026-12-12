@@ -2,6 +2,7 @@
 import { ChessEngine, algebraicToSquare } from '../src/chess/engine.js';
 import { DRILLS } from '../src/training/drillsData.js';
 import { PUZZLES } from '../src/training/puzzlesData.js';
+import { ENDGAMES } from '../src/training/endgamesData.js';
 import { TrainingController } from '../src/training/trainingController.js';
 import {
   getThreatenedSquares,
@@ -15,6 +16,7 @@ import {
   createEmptyProgress,
   recordDrillCompletion,
   recordPuzzleSolved,
+  recordEndgameWin,
   recordCoachSave,
 } from '../src/storage/trainingStore.js';
 
@@ -90,9 +92,9 @@ export function runTrainingTests() {
       },
     },
     {
-      name: 'All 20 puzzles load cleanly and every curated solution is legal & solves the puzzle',
+      name: 'All 30 puzzles load cleanly and every curated solution is legal & solves the puzzle',
       fn: () => {
-        assertEq(PUZZLES.length, 20, 'Expected 20 puzzles');
+        assertEq(PUZZLES.length, 30, 'Expected 30 puzzles');
         const ctrl = new TrainingController();
         for (const p of PUZZLES) {
           assert(p.solutions && p.solutions.length > 0, `Puzzle ${p.id} missing solutions`);
@@ -107,10 +109,27 @@ export function runTrainingTests() {
               sol.promotion || null
             );
             assert(res.accepted && res.solved, `Solution ${sol.from}-${sol.to} failed for ${p.id}`);
-            if (p.pack === 'mate1') {
+            if (p.pack === 'mate1' || p.validator === 'mate1') {
               assertEq(ctrl.engine.getStatus().reason, 'checkmate', `Mate1 ${p.id} must be checkmate`);
             }
           }
+        }
+      },
+    },
+    {
+      name: 'All 6 Endgame practice modes load cleanly, allow moves, robot replies & undo',
+      fn: () => {
+        assertEq(ENDGAMES.length, 6, 'Expected 6 endgames');
+        const ctrl = new TrainingController();
+        for (const eg of ENDGAMES) {
+          assert(ctrl.startEndgame(eg.id), `Failed to start endgame ${eg.id}`);
+          const moves = ctrl.engine.getLegalMoves();
+          assert(moves.length > 0, `Endgame ${eg.id} has legal moves`);
+          const r = ctrl.attemptMove(moves[0].from, moves[0].to, moves[0].promotion || null);
+          assert(r.accepted, `First move accepted in ${eg.id}`);
+          assert(ctrl.canUndo(), `Can undo in ${eg.id}`);
+          assert(ctrl.undo(), `Undo succeeded in ${eg.id}`);
+          assertEq(ctrl.engine.toFEN(), eg.fen, `Undo restored initial FEN in ${eg.id}`);
         }
       },
     },
@@ -185,6 +204,11 @@ export function runTrainingTests() {
           }
           assert(prog.badges.includes('checkmate_hero'), 'checkmate_hero unlocked');
           assert(prog.badges.includes('puzzle_starter'), 'puzzle_starter unlocked');
+
+          recordEndgameWin(prog, 'endgame-ladder', 3, cat);
+          recordEndgameWin(prog, 'endgame-queen', 3, cat);
+          const bEnd = recordEndgameWin(prog, 'endgame-rook', 2, cat);
+          assert(bEnd.includes('endgame_champ'), 'endgame_champ unlocked after 3 wins');
         } finally {
           globalThis.window = origWindow;
         }

@@ -52,17 +52,31 @@ export const BADGE_DEFS = [
     desc: 'Earn 25 total stars in Piece Drills',
     icon: '✦',
   },
+  {
+    id: 'special_moves_pro',
+    title: 'Special Moves Pro',
+    desc: 'Solve all Special Moves puzzles',
+    icon: '♖',
+  },
+  {
+    id: 'endgame_champ',
+    title: 'Endgame Champ',
+    desc: 'Win 3 Endgame challenges vs. Robot',
+    icon: '♕',
+  },
 ];
 
 export function createEmptyProgress() {
   return {
     version: 1,
-    drills: {},   // id -> { completed: true, stars: 1..3, bestMoves: number, completedAt: number }
-    puzzles: {},  // id -> { solved: true, withoutHint: boolean, attempts: number, solvedAt: number }
+    drills: {},    // id -> { completed: true, stars: 1..3, bestMoves: number, completedAt: number }
+    puzzles: {},   // id -> { solved: true, withoutHint: boolean, attempts: number, solvedAt: number }
+    endgames: {},  // id -> { completed: true, stars: 1..3, completedAt: number }
     badges: [],
     stats: {
       totalStars: 0,
       puzzlesSolved: 0,
+      endgamesWon: 0,
       coachSaves: 0,
     },
     updatedAt: Date.now(),
@@ -79,6 +93,7 @@ export function loadTrainingProgress() {
     const base = createEmptyProgress();
     base.drills = parsed.drills && typeof parsed.drills === 'object' ? parsed.drills : {};
     base.puzzles = parsed.puzzles && typeof parsed.puzzles === 'object' ? parsed.puzzles : {};
+    base.endgames = parsed.endgames && typeof parsed.endgames === 'object' ? parsed.endgames : {};
     base.badges = Array.isArray(parsed.badges) ? parsed.badges.filter((b) => typeof b === 'string') : [];
     base.stats = {
       ...base.stats,
@@ -116,8 +131,13 @@ export function recomputeStats(progress) {
   for (const p of Object.values(progress.puzzles)) {
     if (p && p.solved) puzzlesSolved++;
   }
+  let endgamesWon = 0;
+  for (const e of Object.values(progress.endgames || {})) {
+    if (e && e.completed) endgamesWon++;
+  }
   progress.stats.totalStars = totalStars;
   progress.stats.puzzlesSolved = puzzlesSolved;
+  progress.stats.endgamesWon = endgamesWon;
   progress.stats.coachSaves = Math.max(0, Number(progress.stats.coachSaves) || 0);
 }
 
@@ -137,6 +157,7 @@ export function evaluateBadges(progress, { allDrills = [], allPuzzles = [] } = {
   if (completedDrillIds.length >= 1) unlock('first_star');
   if (progress.stats.totalStars >= 25) unlock('star_collector');
   if (progress.stats.puzzlesSolved >= 5) unlock('puzzle_starter');
+  if (progress.stats.endgamesWon >= 3) unlock('endgame_champ');
   if (progress.stats.coachSaves >= 3) unlock('safe_hands');
 
   if (allDrills.length > 0) {
@@ -155,6 +176,10 @@ export function evaluateBadges(progress, { allDrills = [], allPuzzles = [] } = {
     const mate1 = allPuzzles.filter((p) => p.pack === 'mate1');
     if (mate1.length > 0 && mate1.every((p) => progress.puzzles[p.id]?.solved)) {
       unlock('checkmate_hero');
+    }
+    const special = allPuzzles.filter((p) => p.pack === 'special');
+    if (special.length > 0 && special.every((p) => progress.puzzles[p.id]?.solved)) {
+      unlock('special_moves_pro');
     }
   }
 
@@ -182,6 +207,20 @@ export function recordPuzzleSolved(progress, puzzleId, withoutHint, attempts, ca
     withoutHint: Boolean(prev?.withoutHint || withoutHint),
     attempts: prev && prev.attempts ? Math.min(prev.attempts, attempts) : attempts,
     solvedAt: Date.now(),
+  };
+  const newlyUnlocked = evaluateBadges(progress, catalog);
+  saveTrainingProgress(progress);
+  return newlyUnlocked;
+}
+
+export function recordEndgameWin(progress, endgameId, stars, catalog = {}) {
+  if (!progress.endgames) progress.endgames = {};
+  const prev = progress.endgames[endgameId];
+  const clampedStars = Math.max(1, Math.min(3, stars));
+  progress.endgames[endgameId] = {
+    completed: true,
+    stars: prev ? Math.max(prev.stars || 0, clampedStars) : clampedStars,
+    completedAt: Date.now(),
   };
   const newlyUnlocked = evaluateBadges(progress, catalog);
   saveTrainingProgress(progress);

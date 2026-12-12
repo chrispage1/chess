@@ -919,6 +919,11 @@ button:focus-visible,
   margin-bottom: 14px;
 }
 
+.train-tabs .seg-btn {
+  font-size: 0.78rem;
+  padding: 0 4px;
+}
+
 .train-group {
   margin-bottom: 18px;
 }
