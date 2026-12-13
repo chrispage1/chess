@@ -397,7 +397,7 @@ button:focus-visible,
 
 @media (orientation: landscape) and (max-height: 500px) {
   .training-bar {
-    height: 46px;
+    height: 52px;
     padding: 4px 10px;
   }
   .training-bar-tip {
@@ -731,7 +731,7 @@ button:focus-visible,
 .rules-scroll {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-right: 4px;
+  padding-right: 8px;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -879,17 +879,26 @@ button:focus-visible,
 .training-bar {
   width: 100%;
   max-width: 640px;
-  height: 82px;
-  padding: 6px 14px;
+  height: 88px;
+  padding: 8px 10px 8px 14px;
   display: flex;
-  flex-direction: column;
-  justify-content: center;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
   background: var(--surface);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  text-align: center;
+  text-align: left;
   flex-shrink: 0;
   overflow: hidden;
+}
+
+.training-bar-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
 }
 
 .training-bar.tone-good {
@@ -900,8 +909,40 @@ button:focus-visible,
   border-color: var(--hint);
 }
 
+.training-bar.tone-demo {
+  border-color: #FFFFFF;
+}
+
+.demo-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 40px;
+  padding: 6px 12px;
+  background: var(--surface-2);
+  color: #FFFFFF;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+
+.demo-pill-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.demo-pill-btn.active {
+  border-color: var(--hint);
+  color: var(--hint);
+}
+
 .training-bar-text {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   font-weight: 600;
   color: #FFFFFF;
   line-height: 1.3;
@@ -913,7 +954,7 @@ button:focus-visible,
 
 .training-bar-tip {
   margin-top: 3px;
-  font-size: 0.75rem;
+  font-size: 0.74rem;
   line-height: 1.25;
   color: var(--text-muted);
   display: -webkit-box;
@@ -955,15 +996,22 @@ button:focus-visible,
 .train-summary-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: center;
-  gap: 8px 18px;
-  padding: 11px 14px;
+  gap: 8px 16px;
+  padding: 10px 14px;
   margin-bottom: 14px;
   background: #0B0B0B;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  font-size: 0.84rem;
+  font-size: 0.83rem;
   color: var(--text-muted);
+}
+
+.train-stat {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
 }
 
 .train-stat strong {
@@ -973,15 +1021,17 @@ button:focus-visible,
 .train-tabs {
   margin-bottom: 16px;
   scroll-snap-type: x proximity;
-  padding: 5px;
+  padding: 5px 18px 5px 5px;
   gap: 6px;
+  -webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+  mask-image: linear-gradient(to right, #000 88%, transparent 100%);
 }
 
 .train-tabs .seg-btn {
   flex: 0 0 auto;
   white-space: nowrap;
-  font-size: 0.88rem;
-  padding: 0 16px;
+  font-size: 0.86rem;
+  padding: 0 14px;
   min-height: 44px;
   scroll-snap-align: center;
 }

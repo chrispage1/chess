@@ -13,8 +13,8 @@ export const ENDGAMES = [
     demoSequence: [
       { from: 'a2', to: 'a4', caption: 'Cut off row 4 so the Black King cannot walk down!' },
       { from: 'e5', to: 'd5', caption: 'Black\'s King steps sideways.' },
-      { from: 'h2', to: 'h5', caption: 'Check! Your second Rook pushes the King back toward the edge!' },
-      { from: 'd5', to: 'e6', caption: 'Keep taking turns moving each Rook higher to checkmate!' },
+      { from: 'h2', to: 'h5', caption: 'Check! Your second Rook pushes the King back!' },
+      { from: 'd5', to: 'e6', caption: 'Black\'s King retreats toward the top edge.' },
     ],
   },
   {
@@ -29,7 +29,7 @@ export const ENDGAMES = [
       { from: 'h2', to: 'h4', caption: 'Cut off row 4 with your Rook!' },
       { from: 'e5', to: 'f5', caption: 'Black\'s King steps sideways.' },
       { from: 'd2', to: 'd5', caption: 'Check! Your Queen pushes the King up to row 6!' },
-      { from: 'f5', to: 'f6', caption: 'Keep herding the Black King to the top edge for checkmate!' },
+      { from: 'f5', to: 'f6', caption: 'Black\'s King retreats closer to the edge.' },
     ],
   },
   {
@@ -41,10 +41,10 @@ export const ENDGAMES = [
     prompt: 'Push the Black King to the edge, bring your King up to help, and deliver checkmate!',
     tip: 'Your Queen alone cannot checkmate — bring your King close to protect her!',
     demoSequence: [
-      { from: 'd2', to: 'd6', caption: 'Box the Black King near the top without causing stalemate!' },
+      { from: 'd2', to: 'd6', caption: 'Box the Black King near the top without stalemating!' },
       { from: 'e8', to: 'f7', caption: 'Black\'s King tries to escape.' },
-      { from: 'e1', to: 'e2', caption: 'March your King up to help — your Queen needs backup to mate!' },
-      { from: 'f7', to: 'g7', caption: 'Bring your King close to deliver the Queen Kiss of Death!' },
+      { from: 'e1', to: 'e2', caption: 'Walk your King up — your Queen needs backup to mate!' },
+      { from: 'f7', to: 'g7', caption: 'Black\'s King steps aside on the 7th row.' },
     ],
   },
   {
@@ -59,7 +59,7 @@ export const ENDGAMES = [
       { from: 'a2', to: 'a7', caption: 'Trap the Black King on the top row with your Rook!' },
       { from: 'e8', to: 'd8', caption: 'Black\'s King slides along the edge.' },
       { from: 'e1', to: 'e2', caption: 'Walk your King up to face the Black King!' },
-      { from: 'd8', to: 'c8', caption: 'Once your Kings face each other, deliver checkmate on row 8!' },
+      { from: 'd8', to: 'c8', caption: 'Black\'s King keeps sliding along row 8.' },
     ],
   },
   {
@@ -74,7 +74,7 @@ export const ENDGAMES = [
       { from: 'e5', to: 'd5', caption: 'Step sideways with your King to clear the path!' },
       { from: 'e7', to: 'd7', caption: 'Black\'s King tries to stay in front.' },
       { from: 'e4', to: 'e5', caption: 'Push your Pawn safely forward beside your King!' },
-      { from: 'd7', to: 'e7', caption: 'Guide the Pawn to e8, promote to a Queen, and checkmate!' },
+      { from: 'd7', to: 'e7', caption: 'Black\'s King slides back to block the e-file.' },
     ],
   },
   {
@@ -88,8 +88,8 @@ export const ENDGAMES = [
     demoSequence: [
       { from: 'e3', to: 'f4', caption: 'Bring your King up to help your Pawns!' },
       { from: 'f7', to: 'e6', caption: 'Black\'s King tries to block.' },
-      { from: 'd4', to: 'd5', caption: 'Check! Advance your d-Pawn with your e-Pawn and King backing it up!' },
-      { from: 'e6', to: 'd6', caption: 'Keep marching together to promote a Pawn and win!' },
+      { from: 'd4', to: 'd5', caption: 'Check! Advance your d-Pawn with backup!' },
+      { from: 'e6', to: 'd6', caption: 'Black\'s King steps out of check.' },
     ],
   },
 ];

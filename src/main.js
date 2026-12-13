@@ -41,6 +41,7 @@ class ChessApp {
     this.demo = new DemoPlayer();
     this.demoArrow = null; // { from, to } while "Show Me How" previews a move
     this.demoCaption = null;
+    this.demoAwaitingTry = false; // Locks board after demo finishes until "Now You Try!" or "Retry"
     this.trainingProgress = loadTrainingProgress();
     this.sound = new SoundEffects();
     this.renderer = null;
@@ -114,8 +115,8 @@ class ChessApp {
       btnTrain: document.getElementById('btn-train'),
       btnRules: document.getElementById('btn-rules'),
       btnSettings: document.getElementById('btn-settings'),
-      btnSettingsLabel: document.getElementById('btn-settings-label'),
-      iconMode: document.getElementById('icon-mode'),
+      btnDemo: document.getElementById('btn-demo'),
+      btnDemoLabel: document.getElementById('btn-demo-label'),
       iconDemoPlay: document.getElementById('icon-demo-play'),
       iconDemoStop: document.getElementById('icon-demo-stop'),
       btnReset: document.getElementById('btn-reset'),
@@ -414,7 +415,7 @@ class ChessApp {
   _canHumanMove() {
     if (this.pendingPromotion || this.pendingBlunder) return false;
     if (this.training.active) {
-      if (this.demo.playing || this.training.solved || this.isThinking) return false;
+      if (this.demo.playing || this.demoAwaitingTry || this.training.solved || this.isThinking) return false;
       if (this.training.kind === 'endgame') {
         const st = this.training.engine.getStatus();
         return !st.over && this.training.engine.turn === 'w';
@@ -436,6 +437,7 @@ class ChessApp {
     this.demo.stop();
     this.demoArrow = null;
     this.demoCaption = null;
+    this.demoAwaitingTry = false;
     if (clearToast && this.el.demoToast) {
       this.el.demoToast.classList.add('hidden');
     }
@@ -502,6 +504,7 @@ class ChessApp {
       },
       onComplete: () => {
         this.demoArrow = null;
+        this.demoAwaitingTry = true;
         this.sound.playHint();
         this.el.demoToastText.textContent =
           kind === 'endgame'
@@ -1192,11 +1195,7 @@ class ChessApp {
     this.el.modeBadge.classList.remove('training-exit-pill');
     this.el.btnResetLabel.textContent = 'Reset';
     this.el.btnTrain.classList.remove('hint-active');
-    this.el.btnSettings.classList.remove('hint-active');
-    this.el.btnSettingsLabel.textContent = 'Mode';
-    this.el.iconMode.classList.remove('hidden');
-    this.el.iconDemoPlay.classList.add('hidden');
-    this.el.iconDemoStop.classList.add('hidden');
+    this.el.turnSwatch.classList.remove('hidden');
 
     const status = this.engine.getStatus();
     const turnName = this.engine.turn === 'w' ? 'White' : 'Black';
@@ -1248,25 +1247,29 @@ class ChessApp {
     this.el.capturedTop.classList.add('hidden');
     this.el.capturedBottom.classList.add('hidden');
     this.el.trainingBar.classList.remove('hidden');
-    this.el.trainingBar.classList.toggle('tone-good', !this.demo.playing && this.training.feedbackTone === 'good');
-    this.el.trainingBar.classList.toggle('tone-nudge', this.demo.playing || this.training.feedbackTone === 'nudge');
+    const inDemo = this.demo.playing || this.demoAwaitingTry;
+    this.el.trainingBar.classList.toggle('tone-good', !inDemo && this.training.feedbackTone === 'good');
+    this.el.trainingBar.classList.toggle('tone-nudge', !inDemo && this.training.feedbackTone === 'nudge');
+    this.el.trainingBar.classList.toggle('tone-demo', inDemo);
     this.el.trainingPrompt.textContent = this.demoCaption || this.training.feedbackText;
 
-    if (this.training.kind === 'drill' && this.training.item.parentTip) {
+    if (!inDemo && this.training.kind === 'drill' && this.training.item.parentTip) {
       this.el.trainingTip.textContent = `Tip: ${this.training.item.parentTip}`;
       this.el.trainingTip.classList.remove('hidden');
-    } else if (this.training.kind === 'endgame' && this.training.item.tip) {
+    } else if (!inDemo && this.training.kind === 'endgame' && this.training.item.tip) {
       this.el.trainingTip.textContent = `Tip: ${this.training.item.tip}`;
       this.el.trainingTip.classList.remove('hidden');
     } else {
       this.el.trainingTip.classList.add('hidden');
     }
 
-    this.el.turnSwatch.classList.remove('black');
+    this.el.turnSwatch.classList.add('hidden');
     this.el.statusPill.classList.remove('in-check');
 
     if (this.demo.playing) {
       this.el.statusText.textContent = `Demo · Step ${this.demo.stepIndex}/${this.demo.totalSteps}`;
+    } else if (this.demoAwaitingTry) {
+      this.el.statusText.textContent = 'Demo Complete';
     } else if (this.training.kind === 'drill') {
       const total = (this.training.item.stars || []).length;
       const got = total - this.training.remainingStars.size;
@@ -1284,13 +1287,12 @@ class ChessApp {
     this.el.modeBadge.classList.add('training-exit-pill');
     this.el.btnResetLabel.textContent = 'Retry';
     this.el.btnTrain.classList.add('hint-active');
-    this.el.iconMode.classList.add('hidden');
     this.el.iconDemoPlay.classList.toggle('hidden', this.demo.playing);
     this.el.iconDemoStop.classList.toggle('hidden', !this.demo.playing);
-    this.el.btnSettingsLabel.textContent = this.demo.playing ? 'Stop' : 'Show Me';
-    this.el.btnSettings.classList.toggle('hint-active', this.demo.playing);
+    this.el.btnDemoLabel.textContent = this.demo.playing ? 'Stop' : 'Show Me';
+    this.el.btnDemo.classList.toggle('active', this.demo.playing);
     this.el.btnHint.disabled = !this._canHumanMove();
-    this.el.btnUndo.disabled = this.demo.playing || !this._canUndo();
+    this.el.btnUndo.disabled = inDemo || !this._canUndo();
   }
 
   _renderCapturedStrips() {
@@ -1449,6 +1451,7 @@ class ChessApp {
     this.el.btnTrainingExit.classList.toggle('hidden', !this.training.active);
     this.trainingHub.render();
     this._openModal(this.el.modalTraining);
+    requestAnimationFrame(() => this.trainingHub.scrollActiveTabIntoView());
   }
 
   _bindUI() {
@@ -1466,7 +1469,7 @@ class ChessApp {
 
     this.el.btnUndo.addEventListener('click', () => this._handleUndo());
     this.el.btnTrain.addEventListener('click', () => {
-      if (this.demo.playing) {
+      if (this.demo.playing || this.demoAwaitingTry) {
         this._stopDemo();
         this.training.restart();
         this._updateHUD();
@@ -1474,21 +1477,35 @@ class ChessApp {
       }
       this._openTrainingHub();
     });
-    this.el.btnRules.addEventListener('click', () => this._openModal(this.el.modalRules));
+    this.el.btnRules.addEventListener('click', () => {
+      if (this.demo.playing || this.demoAwaitingTry) {
+        this._stopDemo();
+        this.training.restart();
+        this._updateHUD();
+        this._requestRender();
+      }
+      this._openModal(this.el.modalRules);
+    });
     this.el.btnSettings.addEventListener('click', () => {
-      if (this.training.active) {
-        if (this.demo.playing) {
-          this._stopDemo();
-          this.training.restart();
-          this._updateHUD();
-          this._requestRender();
-        } else {
-          this._startTrainingDemo();
-        }
-        return;
+      if (this.demo.playing || this.demoAwaitingTry) {
+        this._stopDemo();
+        this.training.restart();
+        this._updateHUD();
+        this._requestRender();
       }
       this._syncSettingsUI();
       this._openModal(this.el.modalSettings);
+    });
+    this.el.btnDemo.addEventListener('click', () => {
+      if (!this.training.active) return;
+      if (this.demo.playing) {
+        this._stopDemo();
+        this.training.restart();
+        this._updateHUD();
+        this._requestRender();
+      } else {
+        this._startTrainingDemo();
+      }
     });
 
     this.el.btnDemoTry.addEventListener('click', () => {
@@ -1602,11 +1619,18 @@ class ChessApp {
       }
     });
 
-    // Escape key closes any open modal
+    // Escape key closes any open modal or cancels an active demo
     window.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       if (!this.el.modalPromotion.classList.contains('hidden')) {
         this._cancelPromotion();
+        return;
+      }
+      if (this.demo.playing || this.demoAwaitingTry) {
+        this._stopDemo();
+        this.training.restart();
+        this._updateHUD();
+        this._requestRender();
         return;
       }
       [

@@ -28,10 +28,21 @@
 
     <!-- Main Play Area -->
     <main class="stage" id="stage">
-      <!-- Training Mission Bar (shown only inside Drills & Puzzles) -->
+      <!-- Training Mission Bar (shown only inside Drills, Puzzles & Endgames) -->
       <div id="training-bar" class="training-bar hidden" role="status" aria-live="polite">
-        <div class="training-bar-text" id="training-prompt"></div>
-        <div class="training-bar-tip hidden" id="training-tip"></div>
+        <div class="training-bar-copy">
+          <div class="training-bar-text" id="training-prompt"></div>
+          <div class="training-bar-tip hidden" id="training-tip"></div>
+        </div>
+        <button id="btn-demo" class="demo-pill-btn" type="button" title="Watch step-by-step walkthrough">
+          <svg id="icon-demo-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="5 3 19 12 5 21 5 3"/>
+          </svg>
+          <svg id="icon-demo-stop" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="6" y="6" width="12" height="12" rx="2"/>
+          </svg>
+          <span id="btn-demo-label">Show Me</span>
+        </button>
       </div>
 
       <div class="captured-strip captured-top" id="captured-top" aria-label="Top player captured pieces"></div>
@@ -118,7 +129,7 @@
       </button>
 
       <button id="btn-settings" class="action-btn" type="button" title="Game mode &amp; settings">
-        <svg id="icon-mode" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <line x1="4" y1="21" x2="4" y2="14"/>
           <line x1="4" y1="10" x2="4" y2="3"/>
           <line x1="12" y1="21" x2="12" y2="12"/>
@@ -129,13 +140,7 @@
           <line x1="9" y1="8" x2="15" y2="8"/>
           <line x1="17" y1="16" x2="23" y2="16"/>
         </svg>
-        <svg id="icon-demo-play" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <polygon points="5 3 19 12 5 21 5 3"/>
-        </svg>
-        <svg id="icon-demo-stop" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="6" y="6" width="12" height="12" rx="2"/>
-        </svg>
-        <span id="btn-settings-label">Mode</span>
+        <span>Mode</span>
       </button>
 
       <button id="btn-reset" class="action-btn" type="button" title="Reset board">

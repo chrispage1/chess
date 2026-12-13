@@ -66,8 +66,10 @@ export class TrainingHubUI {
     `;
 
     this._bindEvents();
+    this.scrollActiveTabIntoView();
+  }
 
-    // Smoothly keep the active tab visible in horizontally scrollable tab bar
+  scrollActiveTabIntoView() {
     const activeTabEl = this.container.querySelector('.train-tabs .seg-btn.active');
     if (activeTabEl && typeof activeTabEl.scrollIntoView === 'function') {
       activeTabEl.scrollIntoView({ inline: 'nearest', block: 'nearest' });

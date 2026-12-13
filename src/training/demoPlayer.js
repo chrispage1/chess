@@ -23,13 +23,15 @@ export function buildDemoSteps(kind, item) {
     const fromSq = algebraicToSquare(sol.from);
     const toSq = algebraicToSquare(sol.to);
     if (fromSq === null || toSq === null) return [];
-    const promoNote = sol.promotion ? ` (pick ${PIECE_NAMES[sol.promotion]}!)` : '';
+    const promoName = sol.promotion ? PIECE_NAMES[sol.promotion] : '';
+    const alreadyMentions = promoName && item.nudge.toLowerCase().includes(promoName.toLowerCase());
+    const promoNote = promoName && !alreadyMentions ? ` (pick ${promoName}!)` : '';
     return [
       {
         fromSq,
         toSq,
         promotion: sol.promotion || null,
-        caption: `Watch: ${item.nudge}${promoNote}`,
+        caption: `${item.nudge}${promoNote}`,
         postCaption: item.celebration || 'That\'s the winning move!',
       },
     ];
