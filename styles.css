@@ -264,7 +264,8 @@ button:focus-visible,
   flex-shrink: 0;
 }
 
-.toast-blunder {
+.toast-blunder,
+.toast-demo {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
@@ -273,6 +274,10 @@ button:focus-visible,
   border-color: var(--danger);
   border-radius: var(--radius);
   text-align: center;
+}
+
+.toast-demo {
+  border-color: var(--hint);
 }
 
 .hint-close {
@@ -398,7 +403,8 @@ button:focus-visible,
   .training-bar-tip {
     display: none;
   }
-  .toast-blunder {
+  .toast-blunder,
+  .toast-demo {
     flex-direction: row;
     align-items: center;
     text-align: left;

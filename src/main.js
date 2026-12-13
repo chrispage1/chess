@@ -11,6 +11,7 @@ import { DRILLS } from './training/drillsData.js';
 import { PUZZLES } from './training/puzzlesData.js';
 import { ENDGAMES } from './training/endgamesData.js';
 import { TrainingController } from './training/trainingController.js';
+import { DemoPlayer, buildDemoSteps } from './training/demoPlayer.js';
 import {
   getThreatenedSquares,
   getUnsafeTargets,
@@ -37,6 +38,9 @@ class ChessApp {
     this.engine = new ChessEngine();
     this.settings = { ...DEFAULT_SETTINGS, coach: { ...DEFAULT_SETTINGS.coach } };
     this.training = new TrainingController();
+    this.demo = new DemoPlayer();
+    this.demoArrow = null; // { from, to } while "Show Me How" previews a move
+    this.demoCaption = null;
     this.trainingProgress = loadTrainingProgress();
     this.sound = new SoundEffects();
     this.renderer = null;
@@ -100,11 +104,20 @@ class ChessApp {
       btnBlunderTakeback: document.getElementById('btn-blunder-takeback'),
       btnBlunderPlay: document.getElementById('btn-blunder-play'),
 
+      demoToast: document.getElementById('demo-toast'),
+      demoToastText: document.getElementById('demo-toast-text'),
+      btnDemoTry: document.getElementById('btn-demo-try'),
+      btnDemoAgain: document.getElementById('btn-demo-again'),
+
       btnHint: document.getElementById('btn-hint'),
       btnUndo: document.getElementById('btn-undo'),
       btnTrain: document.getElementById('btn-train'),
       btnRules: document.getElementById('btn-rules'),
       btnSettings: document.getElementById('btn-settings'),
+      btnSettingsLabel: document.getElementById('btn-settings-label'),
+      iconMode: document.getElementById('icon-mode'),
+      iconDemoPlay: document.getElementById('icon-demo-play'),
+      iconDemoStop: document.getElementById('icon-demo-stop'),
       btnReset: document.getElementById('btn-reset'),
       btnResetLabel: document.getElementById('btn-reset-label'),
 
@@ -401,7 +414,7 @@ class ChessApp {
   _canHumanMove() {
     if (this.pendingPromotion || this.pendingBlunder) return false;
     if (this.training.active) {
-      if (this.training.solved || this.isThinking) return false;
+      if (this.demo.playing || this.training.solved || this.isThinking) return false;
       if (this.training.kind === 'endgame') {
         const st = this.training.engine.getStatus();
         return !st.over && this.training.engine.turn === 'w';
@@ -419,7 +432,90 @@ class ChessApp {
 
   // ── TRAINING MODE LIFECYCLE ────────────────────────────────────────────────
 
+  _stopDemo({ clearToast = true } = {}) {
+    this.demo.stop();
+    this.demoArrow = null;
+    this.demoCaption = null;
+    if (clearToast && this.el.demoToast) {
+      this.el.demoToast.classList.add('hidden');
+    }
+  }
+
+  async _startTrainingDemo() {
+    if (!this.training.active || !this.training.item) return;
+    const steps = buildDemoSteps(this.training.kind, this.training.item);
+    if (steps.length === 0) return;
+
+    this._stopDemo();
+    this.isThinking = false;
+    this._cancelPendingWorkerRequests();
+    this._clearHint();
+    this._clearBlunder();
+    this._clearPraise();
+    this._clearThreatToast();
+    this._cancelPromotion();
+    this.renderer.cancelAnimation();
+    this.input.clearSelection();
+
+    // Start walkthrough from the clean initial board of this challenge
+    this.training.restart();
+    this._updateHUD();
+    this._requestRender();
+
+    const kind = this.training.kind;
+    await this.demo.play(steps, {
+      onPreview: ({ step }) => {
+        this.demoArrow = { from: step.fromSq, to: step.toSq };
+        this.demoCaption = step.caption;
+        this._updateHUD();
+        this._requestRender();
+      },
+      onExecute: ({ step }) => {
+        this.demoArrow = null;
+        const movingPiece = this.training.engine.board[step.fromSq];
+        let collectedStar = false;
+        let captured = false;
+
+        if (kind === 'endgame') {
+          const rec = this.training.engine.makeMove(step.fromSq, step.toSq, step.promotion || null);
+          captured = Boolean(rec && rec.captured);
+        } else {
+          // Execute via training controller for star pickup & animations, WITHOUT recording progress
+          const res = this.training.attemptMove(step.fromSq, step.toSq, step.promotion || null);
+          collectedStar = Boolean(res.collectedStar);
+          captured = Boolean(res.record && res.record.captured);
+        }
+
+        const finalPiece = this.training.engine.board[step.toSq];
+        if (movingPiece) {
+          this.renderer.animateMove(finalPiece || movingPiece, step.fromSq, step.toSq, 250);
+        }
+        if (collectedStar) this.sound.playStar();
+        else if (captured) this.sound.playCapture();
+        else this.sound.playMove();
+
+        if (step.postCaption) {
+          this.demoCaption = step.postCaption;
+        }
+        this._updateHUD();
+        this._requestRender();
+      },
+      onComplete: () => {
+        this.demoArrow = null;
+        this.sound.playHint();
+        this.el.demoToastText.textContent =
+          kind === 'endgame'
+            ? 'Now you try! Keep pushing the Black King to the edge!'
+            : 'That\'s how it\'s done! Ready to try it yourself?';
+        this.el.demoToast.classList.remove('hidden');
+        this._updateHUD();
+        this._requestRender();
+      },
+    });
+  }
+
   _startTrainingDrill(drillId) {
+    this._stopDemo();
     this._clearBlunder();
     this._clearPraise();
     this._clearThreatToast();
@@ -436,6 +532,7 @@ class ChessApp {
   }
 
   _startTrainingPuzzle(puzzleId) {
+    this._stopDemo();
     this._clearBlunder();
     this._clearPraise();
     this._clearThreatToast();
@@ -452,6 +549,7 @@ class ChessApp {
   }
 
   _startTrainingEndgame(endgameId) {
+    this._stopDemo();
     this._clearBlunder();
     this._clearPraise();
     this._clearThreatToast();
@@ -468,6 +566,7 @@ class ChessApp {
   }
 
   _exitTrainingMode() {
+    this._stopDemo();
     this.isThinking = false;
     this._cancelPendingWorkerRequests();
     this.training.exit();
@@ -1011,6 +1110,7 @@ class ChessApp {
     if (!this._canUndo()) return;
 
     if (this.training.active) {
+      this._stopDemo();
       this.isThinking = false;
       this._cancelPendingWorkerRequests();
       this._clearHint();
@@ -1092,6 +1192,11 @@ class ChessApp {
     this.el.modeBadge.classList.remove('training-exit-pill');
     this.el.btnResetLabel.textContent = 'Reset';
     this.el.btnTrain.classList.remove('hint-active');
+    this.el.btnSettings.classList.remove('hint-active');
+    this.el.btnSettingsLabel.textContent = 'Mode';
+    this.el.iconMode.classList.remove('hidden');
+    this.el.iconDemoPlay.classList.add('hidden');
+    this.el.iconDemoStop.classList.add('hidden');
 
     const status = this.engine.getStatus();
     const turnName = this.engine.turn === 'w' ? 'White' : 'Black';
@@ -1143,9 +1248,9 @@ class ChessApp {
     this.el.capturedTop.classList.add('hidden');
     this.el.capturedBottom.classList.add('hidden');
     this.el.trainingBar.classList.remove('hidden');
-    this.el.trainingBar.classList.toggle('tone-good', this.training.feedbackTone === 'good');
-    this.el.trainingBar.classList.toggle('tone-nudge', this.training.feedbackTone === 'nudge');
-    this.el.trainingPrompt.textContent = this.training.feedbackText;
+    this.el.trainingBar.classList.toggle('tone-good', !this.demo.playing && this.training.feedbackTone === 'good');
+    this.el.trainingBar.classList.toggle('tone-nudge', this.demo.playing || this.training.feedbackTone === 'nudge');
+    this.el.trainingPrompt.textContent = this.demoCaption || this.training.feedbackText;
 
     if (this.training.kind === 'drill' && this.training.item.parentTip) {
       this.el.trainingTip.textContent = `Tip: ${this.training.item.parentTip}`;
@@ -1160,7 +1265,9 @@ class ChessApp {
     this.el.turnSwatch.classList.remove('black');
     this.el.statusPill.classList.remove('in-check');
 
-    if (this.training.kind === 'drill') {
+    if (this.demo.playing) {
+      this.el.statusText.textContent = `Demo · Step ${this.demo.stepIndex}/${this.demo.totalSteps}`;
+    } else if (this.training.kind === 'drill') {
       const total = (this.training.item.stars || []).length;
       const got = total - this.training.remainingStars.size;
       const progressText = total > 0 ? ` · ★ ${got}/${total}` : '';
@@ -1177,8 +1284,13 @@ class ChessApp {
     this.el.modeBadge.classList.add('training-exit-pill');
     this.el.btnResetLabel.textContent = 'Retry';
     this.el.btnTrain.classList.add('hint-active');
+    this.el.iconMode.classList.add('hidden');
+    this.el.iconDemoPlay.classList.toggle('hidden', this.demo.playing);
+    this.el.iconDemoStop.classList.toggle('hidden', !this.demo.playing);
+    this.el.btnSettingsLabel.textContent = this.demo.playing ? 'Stop' : 'Show Me';
+    this.el.btnSettings.classList.toggle('hint-active', this.demo.playing);
     this.el.btnHint.disabled = !this._canHumanMove();
-    this.el.btnUndo.disabled = !this._canUndo();
+    this.el.btnUndo.disabled = this.demo.playing || !this._canUndo();
   }
 
   _renderCapturedStrips() {
@@ -1288,6 +1400,8 @@ class ChessApp {
     const checkKingSq = inCheck ? eng.findKing(eng.turn) : null;
     const trainingOverlay = this._buildTrainingOverlay();
 
+    const activeHint = this.demoArrow ? { move: this.demoArrow } : this.hint;
+
     this.renderer.render({
       board: eng.board,
       selectedSq: this.selectedSq,
@@ -1295,7 +1409,7 @@ class ChessApp {
       captureTargets: this.captureTargets,
       lastMove: eng.getLastMove(),
       checkKingSq,
-      hint: this.hint,
+      hint: activeHint,
       drag: this.dragState,
       hoverSq: this.hoverSq,
       trainingOverlay,
@@ -1351,11 +1465,43 @@ class ChessApp {
     }
 
     this.el.btnUndo.addEventListener('click', () => this._handleUndo());
-    this.el.btnTrain.addEventListener('click', () => this._openTrainingHub());
+    this.el.btnTrain.addEventListener('click', () => {
+      if (this.demo.playing) {
+        this._stopDemo();
+        this.training.restart();
+        this._updateHUD();
+        this._requestRender();
+      }
+      this._openTrainingHub();
+    });
     this.el.btnRules.addEventListener('click', () => this._openModal(this.el.modalRules));
     this.el.btnSettings.addEventListener('click', () => {
+      if (this.training.active) {
+        if (this.demo.playing) {
+          this._stopDemo();
+          this.training.restart();
+          this._updateHUD();
+          this._requestRender();
+        } else {
+          this._startTrainingDemo();
+        }
+        return;
+      }
       this._syncSettingsUI();
       this._openModal(this.el.modalSettings);
+    });
+
+    this.el.btnDemoTry.addEventListener('click', () => {
+      this._stopDemo();
+      this.training.restart();
+      this.renderer.cancelAnimation();
+      this.input.clearSelection();
+      this._updateHUD();
+      this._requestRender();
+    });
+
+    this.el.btnDemoAgain.addEventListener('click', () => {
+      this._startTrainingDemo();
     });
 
     this.el.modeBadge.addEventListener('click', () => {
@@ -1417,6 +1563,7 @@ class ChessApp {
     // Reset (or Retry in Training Mode)
     this.el.btnReset.addEventListener('click', () => {
       if (this.training.active) {
+        this._stopDemo();
         this.isThinking = false;
         this._cancelPendingWorkerRequests();
         this.training.restart();

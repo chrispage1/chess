@@ -1,5 +1,5 @@
 // Offline-first Service Worker for Touch Chess PWA
-const CACHE_NAME = 'touch-chess-v8';
+const CACHE_NAME = 'touch-chess-v9';
 
 const APP_ASSETS = [
   './',
@@ -25,6 +25,7 @@ const APP_ASSETS = [
   './src/training/drillsData.js',
   './src/training/puzzlesData.js',
   './src/training/endgamesData.js',
+  './src/training/demoPlayer.js',
   './src/training/coachAnalyzer.js',
   './src/training/trainingController.js',
 ];

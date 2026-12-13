@@ -4,6 +4,7 @@ import { DRILLS } from '../src/training/drillsData.js';
 import { PUZZLES } from '../src/training/puzzlesData.js';
 import { ENDGAMES } from '../src/training/endgamesData.js';
 import { TrainingController } from '../src/training/trainingController.js';
+import { buildDemoSteps } from '../src/training/demoPlayer.js';
 import {
   getThreatenedSquares,
   getUnsafeTargets,
@@ -141,6 +142,45 @@ export function runTrainingTests() {
           assert(ctrl.canUndo(), `Can undo in ${eg.id}`);
           assert(ctrl.undo(), `Undo succeeded in ${eg.id}`);
           assertEq(ctrl.engine.toFEN(), eg.fen, `Undo restored initial FEN in ${eg.id}`);
+        }
+      },
+    },
+    {
+      name: 'Show Me How demos are 100% legal across all 16 drills, 30 puzzles & 6 endgames',
+      fn: () => {
+        const ctrl = new TrainingController();
+        // 1. All 16 drills: demoMoves must be legal and solve the drill
+        for (const d of DRILLS) {
+          assert(ctrl.startDrill(d.id), `Start drill ${d.id}`);
+          const steps = buildDemoSteps('drill', d);
+          assert(steps.length > 0, `Drill ${d.id} has demoMoves`);
+          let solved = false;
+          for (const s of steps) {
+            const res = ctrl.attemptMove(s.fromSq, s.toSq, s.promotion);
+            assert(res.accepted, `Drill ${d.id} demo move ${s.fromSq}->${s.toSq} must be legal`);
+            if (res.solved) solved = true;
+          }
+          assert(solved, `Drill ${d.id} demoMoves must complete the drill`);
+        }
+
+        // 2. All 30 puzzles: demo step must exist and solve the puzzle
+        for (const p of PUZZLES) {
+          assert(ctrl.startPuzzle(p.id), `Start puzzle ${p.id}`);
+          const steps = buildDemoSteps('puzzle', p);
+          assertEq(steps.length, 1, `Puzzle ${p.id} has 1 demo step`);
+          const res = ctrl.attemptMove(steps[0].fromSq, steps[0].toSq, steps[0].promotion);
+          assert(res.accepted && res.solved, `Puzzle ${p.id} demo step solves puzzle`);
+        }
+
+        // 3. All 6 endgames: every move in demoSequence must be legal
+        for (const eg of ENDGAMES) {
+          assert(ctrl.startEndgame(eg.id), `Start endgame ${eg.id}`);
+          const steps = buildDemoSteps('endgame', eg);
+          assert(steps.length >= 2, `Endgame ${eg.id} has demoSequence`);
+          for (const s of steps) {
+            const rec = ctrl.engine.makeMove(s.fromSq, s.toSq, s.promotion);
+            assert(rec, `Endgame ${eg.id} demo move ${s.fromSq}->${s.toSq} must be legal`);
+          }
         }
       },
     },

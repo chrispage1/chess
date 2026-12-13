@@ -10,6 +10,12 @@ export const ENDGAMES = [
     difficulty: 'easy',
     prompt: 'Use your two Rooks like a ladder to push the Black King from the center to the edge for checkmate!',
     tip: 'Take turns moving one Rook one row higher than the other — don\'t let the King slip back!',
+    demoSequence: [
+      { from: 'a2', to: 'a4', caption: 'Cut off row 4 so the Black King cannot walk down!' },
+      { from: 'e5', to: 'd5', caption: 'Black\'s King steps sideways.' },
+      { from: 'h2', to: 'h5', caption: 'Check! Your second Rook pushes the King back toward the edge!' },
+      { from: 'd5', to: 'e6', caption: 'Keep taking turns moving each Rook higher to checkmate!' },
+    ],
   },
   {
     id: 'endgame-queen-rook',
@@ -19,6 +25,12 @@ export const ENDGAMES = [
     difficulty: 'easy',
     prompt: 'Team up your Queen and Rook to drive the Black King to the edge and deliver checkmate!',
     tip: 'Watch out for stalemate — make sure Black\'s King has a move until the final checkmate!',
+    demoSequence: [
+      { from: 'h2', to: 'h4', caption: 'Cut off row 4 with your Rook!' },
+      { from: 'e5', to: 'f5', caption: 'Black\'s King steps sideways.' },
+      { from: 'd2', to: 'd5', caption: 'Check! Your Queen pushes the King up to row 6!' },
+      { from: 'f5', to: 'f6', caption: 'Keep herding the Black King to the top edge for checkmate!' },
+    ],
   },
   {
     id: 'endgame-queen',
@@ -28,6 +40,12 @@ export const ENDGAMES = [
     difficulty: 'easy',
     prompt: 'Push the Black King to the edge, bring your King up to help, and deliver checkmate!',
     tip: 'Your Queen alone cannot checkmate — bring your King close to protect her!',
+    demoSequence: [
+      { from: 'd2', to: 'd6', caption: 'Box the Black King near the top without causing stalemate!' },
+      { from: 'e8', to: 'f7', caption: 'Black\'s King tries to escape.' },
+      { from: 'e1', to: 'e2', caption: 'March your King up to help — your Queen needs backup to mate!' },
+      { from: 'f7', to: 'g7', caption: 'Bring your King close to deliver the Queen Kiss of Death!' },
+    ],
   },
   {
     id: 'endgame-rook',
@@ -37,6 +55,12 @@ export const ENDGAMES = [
     difficulty: 'easy',
     prompt: 'Shrink the "box" with your Rook and walk your King up to trap the Black King on the edge!',
     tip: 'Cut off a row with your Rook, then march your King across to face the enemy King.',
+    demoSequence: [
+      { from: 'a2', to: 'a7', caption: 'Trap the Black King on the top row with your Rook!' },
+      { from: 'e8', to: 'd8', caption: 'Black\'s King slides along the edge.' },
+      { from: 'e1', to: 'e2', caption: 'Walk your King up to face the Black King!' },
+      { from: 'd8', to: 'c8', caption: 'Once your Kings face each other, deliver checkmate on row 8!' },
+    ],
   },
   {
     id: 'endgame-pawn-queen',
@@ -46,6 +70,12 @@ export const ENDGAMES = [
     difficulty: 'easy',
     prompt: 'Your King is leading the way! Escort your Pawn to promotion and deliver checkmate!',
     tip: 'Keep your King ahead of your Pawn so it clears a safe path all the way to the top row.',
+    demoSequence: [
+      { from: 'e5', to: 'd5', caption: 'Step sideways with your King to clear the path!' },
+      { from: 'e7', to: 'd7', caption: 'Black\'s King tries to stay in front.' },
+      { from: 'e4', to: 'e5', caption: 'Push your Pawn safely forward beside your King!' },
+      { from: 'd7', to: 'e7', caption: 'Guide the Pawn to e8, promote to a Queen, and checkmate!' },
+    ],
   },
   {
     id: 'endgame-two-pawns',
@@ -55,5 +85,11 @@ export const ENDGAMES = [
     difficulty: 'medium',
     prompt: 'Push your two Pawns together, promote one into a Queen, and checkmate the Black King!',
     tip: 'Two pawns side-by-side protect each other as they march up the board.',
+    demoSequence: [
+      { from: 'e3', to: 'f4', caption: 'Bring your King up to help your Pawns!' },
+      { from: 'f7', to: 'e6', caption: 'Black\'s King tries to block.' },
+      { from: 'd4', to: 'd5', caption: 'Check! Advance your d-Pawn with your e-Pawn and King backing it up!' },
+      { from: 'e6', to: 'd6', caption: 'Keep marching together to promote a Pawn and win!' },
+    ],
   },
 ];

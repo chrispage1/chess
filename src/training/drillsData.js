@@ -22,6 +22,11 @@ export const DRILLS = [
     prompt: 'Slide your Rook straight up and across to collect all 3 stars!',
     parentTip: 'Rooks move any number of squares up, down, left, or right.',
     hintNudge: 'Start by sliding your Rook straight up the "a" column to a6.',
+    demoMoves: [
+      { from: 'a1', to: 'a6', caption: 'Slide straight up to grab the first star on a6!' },
+      { from: 'a6', to: 'f6', caption: 'Now slide straight right to f6!' },
+      { from: 'f6', to: 'f2', caption: 'Slide straight down to collect the last star!' },
+    ],
   },
   {
     id: 'rook-2',
@@ -33,6 +38,11 @@ export const DRILLS = [
     prompt: 'Rooks cannot jump over pieces! Go around your pawns to grab all 3 stars.',
     parentTip: 'Notice how the pawns on a4 and d1 block the Rook — plan a path around them.',
     hintNudge: 'Slide up to a3 first, then zoom right across row 3!',
+    demoMoves: [
+      { from: 'a1', to: 'a3', caption: 'Stop on a3 right in front of the blocking pawn!' },
+      { from: 'a3', to: 'e3', caption: 'Slide right across row 3 to e3!' },
+      { from: 'e3', to: 'e7', caption: 'Now zoom straight up the open column to e7!' },
+    ],
   },
   {
     id: 'rook-3',
@@ -45,6 +55,11 @@ export const DRILLS = [
     prompt: 'Collect all 3 stars while staying off the red squares watched by the Black Bishop!',
     parentTip: 'Red squares are guarded by the enemy Bishop — keep your Rook safe!',
     hintNudge: 'Slide up to a7 first (safe!), then all the way across to h7.',
+    demoMoves: [
+      { from: 'a1', to: 'a7', caption: 'Slide safely up to a7, avoiding all red squares!' },
+      { from: 'a7', to: 'h7', caption: 'Zoom across row 7 to grab the star on h7!' },
+      { from: 'h7', to: 'h1', caption: 'Slide straight down the safe edge to h1!' },
+    ],
   },
 
   // ── BISHOP ─────────────────────────────────────────────────────────────────
@@ -58,6 +73,11 @@ export const DRILLS = [
     prompt: 'Zoom along the dark diagonals to collect all 3 stars!',
     parentTip: 'A Bishop always stays on the same color squares for the whole game.',
     hintNudge: 'Slide diagonally up-right to f4 first!',
+    demoMoves: [
+      { from: 'c1', to: 'f4', caption: 'Slide diagonally up-right to f4!' },
+      { from: 'f4', to: 'd6', caption: 'Turn diagonally up-left to d6!' },
+      { from: 'd6', to: 'b4', caption: 'Zoom down-left to grab the final star!' },
+    ],
   },
   {
     id: 'bishop-2',
@@ -69,6 +89,12 @@ export const DRILLS = [
     prompt: 'Your pawn blocks the long diagonal! Zig-zag around it to collect all 4 stars.',
     parentTip: 'Bishops cannot jump over friendly pieces, so change diagonals cleanly.',
     hintNudge: 'Go to c3, bounce down-right to e1, then sweep up to h4!',
+    demoMoves: [
+      { from: 'a1', to: 'c3', caption: 'Stop at c3 right before your blocking pawn!' },
+      { from: 'c3', to: 'e1', caption: 'Bounce diagonally down-right to e1!' },
+      { from: 'e1', to: 'h4', caption: 'Now sweep up-right to h4!' },
+      { from: 'h4', to: 'e7', caption: 'Finish diagonally up-left to e7!' },
+    ],
   },
   {
     id: 'bishop-3',
@@ -80,6 +106,12 @@ export const DRILLS = [
     prompt: 'Use BOTH Bishops together — one grabs dark-square stars, the other grabs light-square stars!',
     parentTip: 'Two Bishops work as a team because together they can reach every square on the board.',
     hintNudge: 'Use the c1 Bishop for a3 & c5, and the f1 Bishop for h3 & d7.',
+    demoMoves: [
+      { from: 'c1', to: 'a3', caption: 'Dark-square Bishop grabs a3!' },
+      { from: 'a3', to: 'c5', caption: 'Dark-square Bishop bounces to c5!' },
+      { from: 'f1', to: 'h3', caption: 'Light-square Bishop grabs h3!' },
+      { from: 'h3', to: 'd7', caption: 'Light-square Bishop finishes on d7!' },
+    ],
   },
 
   // ── QUEEN ──────────────────────────────────────────────────────────────────
@@ -93,6 +125,12 @@ export const DRILLS = [
     prompt: 'Your Queen moves like a Rook AND a Bishop! Sweep up all 4 stars.',
     parentTip: 'The Queen is the strongest piece because she can move straight or diagonally.',
     hintNudge: 'Go straight up to d6, right to g6, diagonally down to d3, then up-left to a6!',
+    demoMoves: [
+      { from: 'd1', to: 'd6', caption: 'Slide straight up like a Rook to d6!' },
+      { from: 'd6', to: 'g6', caption: 'Slide right to g6!' },
+      { from: 'g6', to: 'd3', caption: 'Now zoom diagonally like a Bishop to d3!' },
+      { from: 'd3', to: 'a6', caption: 'Finish diagonally up-left to a6!' },
+    ],
   },
   {
     id: 'queen-2',
@@ -104,6 +142,12 @@ export const DRILLS = [
     prompt: 'Navigate around your pawns to collect all 4 stars!',
     parentTip: 'Even the mighty Queen cannot jump over pieces — only Knights can jump.',
     hintNudge: 'Start diagonally from a1 to c3, then straight up to c7!',
+    demoMoves: [
+      { from: 'a1', to: 'c3', caption: 'Go diagonally around the pawns to c3!' },
+      { from: 'c3', to: 'c7', caption: 'Zoom straight up the open column to c7!' },
+      { from: 'c7', to: 'g7', caption: 'Slide across row 7 to g7!' },
+      { from: 'g7', to: 'g3', caption: 'Drop straight down to collect g3!' },
+    ],
   },
 
   // ── KNIGHT ─────────────────────────────────────────────────────────────────
@@ -117,6 +161,11 @@ export const DRILLS = [
     prompt: 'Hop your Knight in an L-shape (2 squares + 1 to the side) to grab all 3 stars!',
     parentTip: 'Notice how a Knight lands on the opposite color square every single hop.',
     hintNudge: 'Jump from b1 to c3 first, then hop to e4!',
+    demoMoves: [
+      { from: 'b1', to: 'c3', caption: 'Two up, one right — hop to c3!' },
+      { from: 'c3', to: 'e4', caption: 'Two right, one up — hop to e4!' },
+      { from: 'e4', to: 'd6', caption: 'Two up, one left — hop to d6!' },
+    ],
   },
   {
     id: 'knight-2',
@@ -128,6 +177,11 @@ export const DRILLS = [
     prompt: 'Knights are the ONLY piece that can jump! Leap right over the pawn fence.',
     parentTip: 'Try tapping the Knight to see how it hops cleanly over the pawns in front of it.',
     hintNudge: 'Hop over the pawns from d2 straight onto c4!',
+    demoMoves: [
+      { from: 'd2', to: 'c4', caption: 'Leap right over the pawn fence onto c4!' },
+      { from: 'c4', to: 'e5', caption: 'Hop two right, one up to e5!' },
+      { from: 'e5', to: 'g4', caption: 'Hop two right, one down to g4!' },
+    ],
   },
   {
     id: 'knight-3',
@@ -139,6 +193,12 @@ export const DRILLS = [
     prompt: 'Can you hop around in a loop and grab all 4 stars in 4 moves?',
     parentTip: 'Count "two steps, then turn one" to spot each Knight landing square.',
     hintNudge: 'Jump clockwise: e6 → g5 → f3 → d2!',
+    demoMoves: [
+      { from: 'd4', to: 'e6', caption: 'Hop up-right to e6!' },
+      { from: 'e6', to: 'g5', caption: 'Hop clockwise to g5!' },
+      { from: 'g5', to: 'f3', caption: 'Hop down-left to f3!' },
+      { from: 'f3', to: 'd2', caption: 'Finish the loop on d2!' },
+    ],
   },
 
   // ── PAWN ───────────────────────────────────────────────────────────────────
@@ -152,6 +212,11 @@ export const DRILLS = [
     prompt: 'Use your Pawn\'s big 2-square first leap to land on e4, then march up!',
     parentTip: 'On its very first move, a Pawn can leap 2 squares forward. After that, 1 square at a time.',
     hintNudge: 'Leap straight from e2 to e4 on your first move!',
+    demoMoves: [
+      { from: 'e2', to: 'e4', caption: 'Big 2-square first leap straight to e4!' },
+      { from: 'e4', to: 'e5', caption: 'Now march 1 square forward to e5!' },
+      { from: 'e5', to: 'e6', caption: 'One more step forward to e6!' },
+    ],
   },
   {
     id: 'pawn-2',
@@ -163,6 +228,11 @@ export const DRILLS = [
     prompt: 'Pawns march straight, but capture diagonally! Capture both Black pawns.',
     parentTip: 'Move 1 square up to d3 first so your Pawn can capture diagonally onto e4.',
     hintNudge: 'Step forward to d3, then capture diagonally on e4, then d5!',
+    demoMoves: [
+      { from: 'd2', to: 'd3', caption: 'Step 1 square up to d3 to get in range!' },
+      { from: 'd3', to: 'e4', caption: 'Capture diagonally up-right onto e4!' },
+      { from: 'e4', to: 'd5', caption: 'Capture diagonally up-left onto d5!' },
+    ],
   },
   {
     id: 'pawn-3',
@@ -176,6 +246,10 @@ export const DRILLS = [
     prompt: 'March your Pawn all the way to the top row (e8) and promote it into a super piece!',
     parentTip: 'When a Pawn reaches the other side, it transforms into a Queen, Rook, Bishop, or Knight!',
     hintNudge: 'Step forward to e7, then step onto e8 and pick your new piece!',
+    demoMoves: [
+      { from: 'e6', to: 'e7', caption: 'One step closer — march onto e7!' },
+      { from: 'e7', to: 'e8', promotion: 'q', caption: 'Reach the top row and promote into a Queen!' },
+    ],
   },
 
   // ── KING ───────────────────────────────────────────────────────────────────
@@ -189,6 +263,12 @@ export const DRILLS = [
     prompt: 'Walk your King one square in any direction to collect all 4 stars!',
     parentTip: 'The King can step in any of the 8 directions, just one square at a time.',
     hintNudge: 'Step diagonally up-right to e5, then down to e4!',
+    demoMoves: [
+      { from: 'd4', to: 'e5', caption: 'Step diagonally up-right to e5!' },
+      { from: 'e5', to: 'e4', caption: 'Step straight down to e4!' },
+      { from: 'e4', to: 'd3', caption: 'Step diagonally down-left to d3!' },
+      { from: 'd3', to: 'c4', caption: 'Step up-left to collect the last star!' },
+    ],
   },
   {
     id: 'king-2',
@@ -202,5 +282,10 @@ export const DRILLS = [
     prompt: 'Walk your King safely to the crown on c5 without stepping on any red danger squares!',
     parentTip: 'A King is never allowed to step into check — notice how the red squares are off-limits.',
     hintNudge: 'Step up-left to c3, then b4, then right onto c5!',
+    demoMoves: [
+      { from: 'd2', to: 'c3', caption: 'Step safely up-left to c3, away from the red squares!' },
+      { from: 'c3', to: 'b4', caption: 'Step safely to b4!' },
+      { from: 'b4', to: 'c5', caption: 'Step onto the golden crown on c5!' },
+    ],
   },
 ];
